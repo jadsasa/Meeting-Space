@@ -1,11 +1,16 @@
-import { initializeApp, getApps } from 'firebase-admin/app';
+import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { REGION, ENFORCE_APP_CHECK, ADMIN_ROLES, DEFAULT_SETTINGS } from './config.js';
 
-if (!getApps().length) initializeApp();
+// บน Cloud Functions ใช้สิทธิ์ของ runtime โดยอัตโนมัติ
+// บน Vercel (โหมดฟรี) ใช้ service account จาก Environment Variable FIREBASE_SERVICE_ACCOUNT (JSON ทั้งก้อน)
+if (!getApps().length) {
+  const sa = process.env.FIREBASE_SERVICE_ACCOUNT;
+  initializeApp(sa ? { credential: cert(JSON.parse(sa)) } : undefined);
+}
 
 export const db = getFirestore();
 db.settings({ ignoreUndefinedProperties: true });
@@ -18,10 +23,9 @@ export function fail(code, message, details) {
 }
 
 /** Callable Function มาตรฐานของระบบ: region, App Check, จับ error ที่ไม่คาดคิดเป็นข้อความไทย */
+// คืนค่าเป็น Cloud Function (onCall) และแนบ .run ไว้ให้ Vercel Functions เรียก logic เดียวกันได้
 export function callable(handler, opts = {}) {
-  return onCall(
-    { region: REGION, enforceAppCheck: ENFORCE_APP_CHECK, memory: '256MiB', timeoutSeconds: 60, ...opts },
-    async (request) => {
+  const run = async (request) => {
       try {
         // ID token ยังใช้ได้สูงสุด 1 ชม. หลังถูกระงับ — ตรวจสถานะสมาชิกล่าสุดทุกครั้งที่มี companyId
         const { companyId } = request.auth?.token || {};
@@ -39,8 +43,10 @@ export function callable(handler, opts = {}) {
         logger.error('Unhandled error', { err: err?.stack || String(err), uid: request.auth?.uid });
         throw new HttpsError('internal', 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง');
       }
-    },
-  );
+  };
+  const fn = onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK, memory: '256MiB', timeoutSeconds: 60, ...opts }, run);
+  fn.run = run;
+  return fn;
 }
 
 export function requireAuth(request) {

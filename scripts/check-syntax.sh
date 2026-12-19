@@ -3,7 +3,7 @@
 set -e
 tmp=$(mktemp -d)
 fail=0
-for f in $(find public/js -name '*.js' ! -name 'firebase-config.js') scripts/*.mjs functions/index.js functions/src/*.js functions/src/**/*.js; do
+for f in $(find public/js -name '*.js' ! -name 'firebase-config.js') scripts/*.mjs functions/index.js functions/src/*.js functions/src/**/*.js api/*.js api/**/*.js; do
   [ -f "$f" ] || continue
   cp "$f" "$tmp/check.mjs"
   if ! node --check "$tmp/check.mjs" 2>"$tmp/err"; then echo "✗ $f"; sed 's#'"$tmp"'/check.mjs#'"$f"'#' "$tmp/err" | head -5; fail=1; fi

@@ -5,7 +5,7 @@ import { initializeFirestore, connectFirestoreEmulator, persistentLocalCache, pe
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js';
 import { getStorage, connectStorageEmulator } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js';
-import { firebaseConfig, appCheckSiteKey, functionsRegion, missingConfigKeys } from './firebase-config.js';
+import { firebaseConfig, appCheckSiteKey, functionsRegion, missingConfigKeys, backendMode } from './firebase-config.js';
 
 export const SDK = 'https://www.gstatic.com/firebasejs/13.5.1';
 
@@ -90,9 +90,12 @@ export function thaiError(err) {
   return AUTH_ERRORS[code] || FN_ERRORS[code] || (/[\u0E00-\u0E7F]/.test(err.message || '') ? err.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง');
 }
 
-/** เรียก Callable Function แล้วคืนค่า data; error จะมี .thai เป็นข้อความภาษาไทย และ .details จากฝั่ง server */
+/** เรียก logic ฝั่ง server แล้วคืนค่า data; error จะมี .thai เป็นข้อความภาษาไทย และ .details จากฝั่ง server
+ *  - โหมด vercel (ค่าเริ่มต้น ฟรี): POST /api/call/<name> พร้อม Firebase ID token
+ *  - โหมด functions หรือ Emulator: Firebase Callable Functions */
 export async function call(name, data = {}) {
   if (!functions) throw Object.assign(new Error('ยังไม่ได้ตั้งค่า Firebase'), { thai: 'ยังไม่ได้ตั้งค่า Firebase' });
+  if (backendMode !== 'functions' && !useEmulator) return callApi(name, data);
   try {
     const res = await httpsCallable(functions, name, { timeout: 60_000 })(data);
     return res.data;
@@ -100,4 +103,35 @@ export async function call(name, data = {}) {
     err.thai = thaiError(err);
     throw err;
   }
+}
+
+async function callApi(name, data) {
+  const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 60_000);
+  let res, json = {};
+  try {
+    res = await fetch(`/api/call/${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ data }),
+      signal: ctrl.signal,
+    });
+    json = await res.json().catch(() => ({}));
+  } catch (e) {
+    const err = new Error(e.name === 'AbortError' ? 'timeout' : 'network');
+    err.code = e.name === 'AbortError' ? 'functions/deadline-exceeded' : 'functions/unavailable';
+    err.thai = thaiError(err);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok || json.error) {
+    const err = new Error(json.error?.message || `HTTP ${res.status}`);
+    err.code = `functions/${json.error?.status || 'internal'}`;
+    err.details = json.error?.details;
+    err.thai = thaiError(err);
+    throw err;
+  }
+  return json.result;
 }

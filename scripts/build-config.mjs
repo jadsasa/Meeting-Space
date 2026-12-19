@@ -22,11 +22,14 @@ const missing = Object.entries(required).filter(([, v]) => !v).map(([k]) => k);
 const config = missing.length ? null : required;
 const appCheckSiteKey = env.FIREBASE_APPCHECK_SITE_KEY || null;
 const functionsRegion = env.FIREBASE_FUNCTIONS_REGION || 'asia-southeast1';
+// 'vercel' = เรียก logic ฝั่ง server ผ่าน /api/call (ฟรี, Firebase Spark) | 'functions' = Cloud Functions (ต้องใช้ Blaze)
+const backendMode = env.BACKEND_MODE === 'functions' ? 'functions' : 'vercel';
 
 const body = `// ไฟล์นี้สร้างอัตโนมัติโดย scripts/build-config.mjs — ห้ามแก้ด้วยมือ
 export const firebaseConfig = ${JSON.stringify(config, null, 2)};
 export const appCheckSiteKey = ${JSON.stringify(appCheckSiteKey)};
 export const functionsRegion = ${JSON.stringify(functionsRegion)};
+export const backendMode = ${JSON.stringify(backendMode)};
 export const missingConfigKeys = ${JSON.stringify(missing)};
 export const buildInfo = ${JSON.stringify({
   commit: (env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7),

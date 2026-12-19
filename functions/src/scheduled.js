@@ -109,9 +109,16 @@ export const every5Minutes = onSchedule({
   timeoutSeconds: 300,
   memory: '256MiB',
   retryCount: 0,
-}, async () => {
+}, async () => { await runHousekeeping(); });
+
+/** งานทั้งหมดของรอบนี้ — เรียกได้ทั้งจาก Cloud Scheduler และ /api/cron บน Vercel (ทำซ้ำได้อย่างปลอดภัย) */
+export async function runHousekeeping() {
   const now = Timestamp.now();
-  const [reminders, released, expired] = [await sendReminders(now), await releaseNoShows(now), await expirePending(now)];
+  const reminders = await sendReminders(now);
+  const released = await releaseNoShows(now);
+  const expired = await expirePending(now);
   const completed = await completeFinished(now);
-  logger.info('every5Minutes done', { reminders, released, expired, completed });
-});
+  const result = { reminders, released, expired, completed };
+  logger.info('housekeeping done', result);
+  return result;
+}

@@ -17,6 +17,34 @@
 
 ---
 
+## ⭐ โหมดฟรี (ค่าเริ่มต้นตอนนี้) — Firebase Spark ไม่ต้องผูกบัตร
+
+Cloud Functions / Cloud Scheduler / Storage ต้องใช้แพ็กเกจ Blaze จึงมีโหมดฟรีสำหรับทดลอง:
+
+| ส่วน | โหมดฟรี (`BACKEND_MODE` ไม่ตั้ง/`vercel`) | โหมด Blaze (`BACKEND_MODE=functions`) |
+|---|---|---|
+| Logic ฝั่ง server (จอง/กันชน/claims ฯลฯ) | **Vercel Functions** `api/call/[name].js` เรียกโค้ดชุดเดียวกับ `functions/src` | Cloud Functions v2 |
+| งานตั้งเวลา 5 นาที | **GitHub Actions** `.github/workflows/cron.yml` → `/api/cron` | Cloud Scheduler (`every5Minutes`) |
+| รูปห้อง | ใส่เป็นลิงก์ URL | ลิงก์ URL (เพิ่มอัปโหลดได้เมื่อเปิด Storage) |
+| Auth / Firestore / Rules | Firebase Spark (ฟรี) | เหมือนกัน |
+
+โค้ดทุกฟังก์ชันอยู่ที่เดียว (`functions/src`) — `callable()` คืน Cloud Function และแนบ `.run` ให้ Vercel เรียก logic เดียวกัน
+เมื่อพร้อมใช้งานจริงย้ายไป Blaze ได้โดย `firebase deploy --only functions` แล้วตั้ง `BACKEND_MODE=functions` บน Vercel
+
+**Environment Variables บน Vercel ที่ต้องมีในโหมดฟรี** (นอกจาก `FIREBASE_*` 6 ตัว)
+| ตัวแปร | ค่า | ใครตั้ง |
+|---|---|---|
+| `FIREBASE_SERVICE_ACCOUNT` | JSON ทั้งก้อนของ service account (Firebase Console → Project settings → Service accounts → Generate new private key) — เลือกชนิด **Sensitive** | ผู้ดูแล (ความลับ) |
+| `RESEND_API_KEY` | API key จาก resend.com — เลือกชนิด **Sensitive** | ผู้ดูแล (ความลับ) |
+| `EMAIL_FROM` | ทดลอง: `ระบบจองห้องประชุม <onboarding@resend.dev>` (ส่งได้เฉพาะอีเมลเจ้าของบัญชี Resend) | ตั้งแล้ว |
+| `APP_URL` | `https://meeting-space.vercel.app` | ตั้งแล้ว |
+| `CRON_SECRET` | (ไม่บังคับ) ถ้าตั้ง ต้องตั้ง secret ชื่อเดียวกันใน GitHub → Settings → Secrets → Actions | ผู้ดูแล |
+
+ห้ามใส่ service account / API key ใน repo หรือ frontend — เก็บใน Vercel Environment Variables (ฝั่ง server) เท่านั้น
+ข้อจำกัดโหมดฟรี: Firestore 50,000 reads/วัน, Vercel Hobby ใช้ได้เฉพาะงานไม่เชิงพาณิชย์, GitHub Actions schedule อาจเลื่อน 1–15 นาที
+
+---
+
 ## โครงสร้างโปรเจกต์
 
 ```

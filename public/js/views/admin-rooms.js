@@ -1,9 +1,7 @@
-import { call, storage, SDK } from '../firebase.js';
+import { call } from '../firebase.js';
 import { watchRooms, watchEquipment } from '../data.js';
 import { esc, toast, openModal, withBusy, confirmDialog, emptyState } from '../ui.js';
 import { icon, renderIcons, roomArt } from '../icons.js';
-
-const { ref: sRef, uploadBytes, getDownloadURL } = await import(`${SDK}/firebase-storage.js`);
 
 const COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#ca8a04', '#475569'];
 
@@ -97,9 +95,9 @@ export function render(el, ctx) {
           <div class="chips">${activeEq.length ? activeEq.map((e) => `<label class="chip"><input type="checkbox" name="equipmentIds" value="${esc(e.id)}" ${room.equipmentIds?.includes(e.id) ? 'checked' : ''}>${esc(e.name)}</label>`).join('') : '<span class="hint">ยังไม่มีอุปกรณ์ — เพิ่มได้ที่เมนู "อุปกรณ์"</span>'}</div></div>
         <div class="field"><span class="label">สีในปฏิทิน</span>
           <div class="chips">${COLORS.map((c) => `<label class="chip" style="padding:.3rem"><input type="radio" name="color" value="${c}" ${(room.color || COLORS[0]) === c ? 'checked' : ''}><span style="width:20px;height:20px;border-radius:50%;background:${c};display:block"></span></label>`).join('')}</div></div>
-        <div class="field"><label for="r-img">รูปห้อง (JPG/PNG/WebP ไม่เกิน 5 MB)</label>
-          <input id="r-img" type="file" accept="image/jpeg,image/png,image/webp" class="input">
-          ${room.imageUrl ? `<label class="check hint"><input type="checkbox" name="removeImage"> ลบรูปเดิม</label>` : ''}</div>
+        <div class="field"><label for="r-img">ลิงก์รูปห้อง (https://… ไม่บังคับ)</label>
+          <input id="r-img" name="imageUrl" type="url" class="input" maxlength="1000" placeholder="https://example.com/room.jpg" value="${esc(room.imageUrl || '')}">
+          <span class="hint">วางลิงก์รูปที่เปิดดูได้สาธารณะ (เช่นจาก Google Photos แบบแชร์ลิงก์ หรือเว็บบริษัท)</span></div>
         <label class="check"><input type="checkbox" name="requiresApproval" ${room.requiresApproval ? 'checked' : ''}> ต้องให้ผู้ดูแลอนุมัติก่อนใช้ห้อง</label>
       </form>`,
       footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn btn-primary" type="submit" form="room-form">${isNew ? 'เพิ่มห้อง' : 'บันทึก'}</button>`,
@@ -109,20 +107,10 @@ export function render(el, ctx) {
       e.preventDefault();
       const f = e.target;
       const fd = new FormData(f);
-      const file = m.querySelector('#r-img').files[0];
-      if (file && file.size > 5 * 1024 * 1024) return toast('รูปต้องมีขนาดไม่เกิน 5 MB', 'warning');
+      const imageUrl = String(fd.get('imageUrl') || '').trim();
+      if (imageUrl && !/^https:\/\//.test(imageUrl)) return toast('ลิงก์รูปต้องขึ้นต้นด้วย https://', 'warning');
       await withBusy(m.querySelector('[type=submit]'), async () => {
         try {
-          let imagePath = fd.get('removeImage') ? '' : room.imagePath || '';
-          let imageUrl = fd.get('removeImage') ? '' : room.imageUrl || '';
-          if (file) {
-            const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
-            if (!ext) throw Object.assign(new Error(), { thai: 'รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP' });
-            imagePath = `companies/${ctx.companyId}/rooms/${crypto.randomUUID()}.${ext}`;
-            const r = sRef(storage, imagePath);
-            await uploadBytes(r, file, { contentType: file.type, cacheControl: 'public, max-age=31536000' });
-            imageUrl = await getDownloadURL(r);
-          }
           await call('upsertRoom', {
             id: room.id,
             name: fd.get('name'),
@@ -133,13 +121,13 @@ export function render(el, ctx) {
             equipmentIds: fd.getAll('equipmentIds'),
             color: fd.get('color'),
             requiresApproval: fd.get('requiresApproval') === 'on',
-            imagePath,
+            imagePath: '',
             imageUrl,
           });
           close();
           toast(isNew ? 'เพิ่มห้องเรียบร้อย' : 'บันทึกแล้ว', 'success');
         } catch (err) {
-          toast(err.thai || (err.code?.startsWith('storage/') ? 'อัปโหลดรูปไม่สำเร็จ (ตรวจสอบว่าเปิด Firebase Storage แล้ว)' : 'บันทึกไม่สำเร็จ'), 'error');
+          toast(err.thai || 'บันทึกไม่สำเร็จ', 'error');
         }
       });
     });
