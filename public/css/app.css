@@ -372,12 +372,14 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
   padding: 1.5rem; animation: fadeInUp 0.35s var(--ease) both;
 }
 .modal.wide { width: min(100%, 860px); }
+/* backdrop-filter ซ้อนกัน (พื้นหลัง modal + ตัว modal) ทำให้ตัว modal เบลอไม่ได้ จึงใช้พื้นเกือบทึบเพื่อให้อ่านง่าย */
+.modal.glass { background: color-mix(in srgb, var(--surface-solid) 94%, transparent); }
 .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .modal-footer { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.25rem; flex-wrap: wrap; }
 @keyframes fade { from { opacity: 0; } }
 
 /* ---------- Toast ---------- */
-.toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 200; display: grid; gap: 0.5rem; width: min(92vw, 380px); }
+.toasts { position: fixed; right: 1rem; top: 1rem; z-index: 200; display: grid; gap: 0.5rem; width: min(92vw, 380px); }
 .toast {
   display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.85rem 1rem;
   border-left: 4px solid var(--c, var(--primary)); animation: fadeInUp 0.3s var(--ease) both;

@@ -1,4 +1,5 @@
-import { watchRooms, watchEquipment, watchUsers, watch, companyCol, query, where, orderBy, limit } from '../data.js';
+import { watchRooms, watchEquipment, watchUsers, poll } from '../data.js';
+import { call } from '../api.js';
 import { openBookingForm, openBookingDetail } from '../booking-ui.js';
 import { esc, toast, emptyState, statusBadge } from '../ui.js';
 import { icon, renderIcons } from '../icons.js';
@@ -45,8 +46,7 @@ export function render(el, ctx) {
   };
 
   const unsubs = [
-    watch(query(companyCol(ctx.companyId, 'bookings'), where('userId', '==', ctx.user.uid), orderBy('start', 'desc'), limit(200)),
-      (rows) => { bookings = rows; draw(); }, () => toast('โหลดการจองไม่สำเร็จ', 'error')),
+    poll(async () => (await call('listMyBookings')).bookings, (rows) => { bookings = rows; draw(); }, { onError: () => toast('โหลดการจองไม่สำเร็จ', 'error') }),
     watchRooms(ctx.companyId, (r) => { rooms = r; }),
     watchEquipment(ctx.companyId, (r) => { equipment = r; }),
     watchUsers(ctx.companyId, (r) => { users = r; }),

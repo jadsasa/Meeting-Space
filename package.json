@@ -1,0 +1,17 @@
+{
+  "name": "meeting-space",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "test": "node --test \"worker/test/**/*.test.js\"",
+    "check": "bash scripts/check-syntax.sh"
+  },
+  "devDependencies": {
+    "pdfmake": "0.2.23",
+    "wrangler": "^4.0.0"
+  }
+}

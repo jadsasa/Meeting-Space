@@ -1,4 +1,4 @@
-import { call } from '../firebase.js';
+import { call } from '../api.js';
 import { esc, toast, withBusy } from '../ui.js';
 import { timeOptions, THAI_DAYS } from '../thai-date.js';
 

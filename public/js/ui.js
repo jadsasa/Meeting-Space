@@ -59,7 +59,10 @@ export function openModal({ title, body, footer = '', wide = false, onClose } = 
   document.addEventListener('keydown', onKey);
   backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
   backdrop.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
-  setTimeout(() => backdrop.querySelector('input:not([type=hidden]),select,textarea,button:not([data-close])')?.focus(), 50);
+  // โฟกัสช่องแรกเฉพาะเมื่อผู้ใช้ยังไม่ได้คลิก/พิมพ์ในหน้าต่างนี้ (กันการแย่งโฟกัสขณะกำลังพิมพ์)
+  setTimeout(() => {
+    if (!backdrop.contains(document.activeElement)) backdrop.querySelector('input:not([type=hidden]),select,textarea,button:not([data-close])')?.focus();
+  }, 50);
   return { el: backdrop.querySelector('.modal'), close };
 }
 

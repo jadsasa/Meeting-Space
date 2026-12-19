@@ -24,12 +24,12 @@
 <body>
 <main>
   <h1>Health Check</h1>
-  <p class="sub">ตรวจการเชื่อมต่อ Vercel → Firebase (Auth, Firestore, Functions)</p>
+  <p class="sub">ตรวจการเชื่อมต่อ Cloudflare Workers → D1 → Resend</p>
   <table>
     <thead><tr><th>รายการ</th><th>ผล</th><th>รายละเอียด</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
-  <footer id="build"></footer>
+  
 </main>
 <script type="module">
   const rows = document.getElementById('rows');
@@ -38,64 +38,21 @@
     tr.innerHTML = `<td>${name}</td><td class="wait">กำลังตรวจ…</td><td><code></code></td>`;
     rows.appendChild(tr);
     return (status, detail) => {
-      const label = { ok: 'ผ่าน', fail: 'ไม่ผ่าน', skip: 'ข้าม' }[status];
-      tr.children[1].className = status; tr.children[1].textContent = label;
+      tr.children[1].className = status;
+      tr.children[1].textContent = { ok: 'ผ่าน', fail: 'ไม่ผ่าน', skip: 'ยังไม่ตั้ง' }[status];
       tr.children[2].firstElementChild.textContent = detail;
     };
   };
-
-  const setVercel = row('Vercel (หน้าเว็บโหลดได้)');
-  setVercel('ok', location.host);
-
-  const setConfig = row('firebaseConfig');
-  let fb;
+  row('Cloudflare (หน้าเว็บโหลดได้)')('ok', location.host);
+  const setApi = row('Worker API + D1');
+  const setMail = row('อีเมล (Resend)');
   try {
-    const cfg = await import('./js/firebase-config.js');
-    document.getElementById('build').textContent = `build ${cfg.buildInfo.commit} · ${cfg.buildInfo.env} · ${cfg.buildInfo.builtAt}`;
-    fb = await import('./js/firebase.js');
-    if (!fb.configReady) {
-      setConfig('fail', 'ยังไม่ได้ตั้ง Environment Variables บน Vercel: ' + cfg.missingConfigKeys.map((k) => 'FIREBASE_' + k.replace(/([A-Z])/g, '_$1').toUpperCase()).join(', '));
-    } else {
-      setConfig('ok', fb.useEmulator ? 'โหมด Emulator (localhost)' : `project: ${cfg.firebaseConfig.projectId}` + (cfg.appCheckSiteKey ? ' · App Check: เปิด' : ' · App Check: ยังไม่ตั้ง site key'));
-    }
+    const h = await fetch('/api/health').then((r) => r.json());
+    setApi(h.ok ? 'ok' : 'fail', `database: ${h.database} · ${h.time}`);
+    setMail(h.email ? 'ok' : 'skip', h.email ? 'ตั้ง RESEND_API_KEY และ EMAIL_FROM แล้ว' : 'ยังไม่ได้ตั้ง secret RESEND_API_KEY (ระบบใช้งานได้ แต่จะไม่ส่งอีเมล)');
   } catch (e) {
-    setConfig('fail', 'โหลด firebase-config.js ไม่ได้: ' + e.message);
-  }
-
-  const setAuth = row('Firebase Auth');
-  const setDb = row('Firestore + Security Rules');
-  const setFn = row('Cloud Functions (healthCheck)');
-
-  if (!fb?.configReady) {
-    [setAuth, setDb, setFn].forEach((s) => s('skip', 'ต้องตั้งค่า firebaseConfig ก่อน'));
-  } else {
-    const { signInWithEmailAndPassword } = await import(`${fb.SDK}/firebase-auth.js`);
-    const { doc, getDoc } = await import(`${fb.SDK}/firebase-firestore.js`);
-
-    // Auth: ใช้บัญชีที่ไม่มีจริง — ถ้าได้ error "invalid-credential" แปลว่าติดต่อ Auth ได้และเปิด Email/Password แล้ว
-    try {
-      await signInWithEmailAndPassword(fb.auth, `healthcheck-${Date.now()}@invalid.example`, 'not-a-real-password');
-      setAuth('fail', 'ไม่คาดว่าจะล็อกอินได้');
-    } catch (e) {
-      if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(e.code)) setAuth('ok', 'ติดต่อได้ · Email/Password เปิดอยู่');
-      else setAuth('fail', `${e.code}: ${fb.thaiError(e)}`);
-    }
-
-    // Firestore: อ่านโดยไม่ล็อกอินต้องโดนปฏิเสธ = เชื่อมต่อได้และ Rules ทำงาน
-    try {
-      await getDoc(doc(fb.db, 'companies', 'healthcheck-probe'));
-      setDb('fail', 'อ่านได้โดยไม่ล็อกอิน — Security Rules ยังไม่ได้ deploy หรือเปิดกว้างเกินไป');
-    } catch (e) {
-      if (e.code === 'permission-denied') setDb('ok', 'ติดต่อได้ · Rules ปฏิเสธผู้ไม่ได้ล็อกอินถูกต้อง');
-      else setDb('fail', `${e.code}: ${e.message}`);
-    }
-
-    try {
-      const res = await fb.call('healthCheck');
-      setFn(res?.ok ? 'ok' : 'fail', `region ${res.region} · Firestore admin: ${res.firestore} · ${res.time}`);
-    } catch (e) {
-      setFn('fail', `${e.code || ''} ${e.thai || e.message}`);
-    }
+    setApi('fail', e.message);
+    setMail('skip', '-');
   }
 </script>
 </body>

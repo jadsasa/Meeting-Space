@@ -1,5 +1,5 @@
-import { call } from '../firebase.js';
-import { watchUsers, watch, companyCol, query, orderBy, limit } from '../data.js';
+import { call } from '../api.js';
+import { watchUsers, poll } from '../data.js';
 import { esc, toast, openModal, withBusy, confirmDialog, copyText, ROLE_TEXT, initials, emptyState } from '../ui.js';
 import { icon, renderIcons } from '../icons.js';
 import { fmtDateTime } from '../thai-date.js';
@@ -50,7 +50,7 @@ export function render(el, ctx) {
 
   const drawInvites = () => {
     const now = Date.now();
-    const rows = invites.filter((i) => !i.revoked && i.uses < i.maxUses && i.expiresAt?.toMillis() > now);
+    const rows = invites.filter((i) => !i.revoked && i.uses < i.maxUses && i.expiresAt > now);
     el.querySelector('#invites').innerHTML = rows.length ? `<div class="table-wrap"><table class="table">
       <thead><tr><th>โค้ด</th><th>สำหรับ</th><th>บทบาท</th><th>ใช้แล้ว</th><th>หมดอายุ</th><th></th></tr></thead>
       <tbody>${rows.map((i) => `<tr>
@@ -68,7 +68,7 @@ export function render(el, ctx) {
 
   const unsubs = [
     watchUsers(ctx.companyId, (rows) => { users = rows; drawUsers(); }, () => toast('โหลดผู้ใช้ไม่สำเร็จ', 'error')),
-    watch(query(companyCol(ctx.companyId, 'invites'), orderBy('createdAt', 'desc'), limit(100)), (rows) => { invites = rows; drawInvites(); }),
+    poll(async () => (await call('listInvites')).invites, (rows) => { invites = rows; drawInvites(); }, { interval: 60_000 }),
   ];
 
   el.querySelector('#search').addEventListener('input', (e) => { search = e.target.value.trim(); drawUsers(); });

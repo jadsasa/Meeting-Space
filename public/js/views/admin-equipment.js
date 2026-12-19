@@ -1,4 +1,4 @@
-import { call } from '../firebase.js';
+import { call } from '../api.js';
 import { watchEquipment, watchRooms } from '../data.js';
 import { esc, toast, openModal, withBusy, emptyState } from '../ui.js';
 import { icon, renderIcons } from '../icons.js';

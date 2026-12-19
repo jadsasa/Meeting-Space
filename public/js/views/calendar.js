@@ -1,5 +1,6 @@
 // ปฏิทินห้องประชุม (FullCalendar) — วัน/สัปดาห์/เดือน/รายการ อัปเดต realtime ด้วย onSnapshot
-import { watchRooms, watchEquipment, watchUsers, watch, companyCol, query, where, orderBy, Timestamp } from '../data.js';
+import { watchRooms, watchEquipment, watchUsers, poll } from '../data.js';
+import { call } from '../api.js';
 import { openBookingForm, openBookingDetail } from '../booking-ui.js';
 import { approveFlow } from '../approve-ui.js';
 import { esc, toast, loadScript, STATUS_TEXT } from '../ui.js';
@@ -151,29 +152,19 @@ export async function render(el, ctx) {
   function subscribe() {
     if (!range) return;
     unsubBookings?.();
-    const constraints = [
-      where('status', 'in', ['approved', 'pending']),
-      where('start', '>=', Timestamp.fromDate(addDays(range.start, -1))),
-      where('start', '<', Timestamp.fromDate(range.end)),
-      orderBy('start'),
-    ];
-    if (roomFilter) constraints.unshift(where('roomId', '==', roomFilter));
-    unsubBookings = watch(query(companyCol(ctx.companyId, 'bookings'), ...constraints), (rows) => {
+    const params = { from: addDays(range.start, -1).getTime(), to: range.end.getTime(), roomId: roomFilter || undefined, statuses: ['approved', 'pending'] };
+    unsubBookings = poll(async () => (await call('listBookings', params)).bookings, (rows) => {
       bookings = rows;
       calendar.removeAllEvents();
       calendar.addEventSource(toEvents());
-      drawNow();
-    }, (err) => toast(err.code === 'failed-precondition' ? 'กำลังสร้างดัชนีฐานข้อมูล (Firestore index) กรุณารอสักครู่แล้วรีเฟรช' : 'โหลดการจองไม่สำเร็จ', 'error'));
+    }, { onError: (err) => toast(err.thai || 'โหลดการจองไม่สำเร็จ', 'error') });
   }
 
-  // สถานะห้อง ณ ตอนนี้ (ใช้ข้อมูลการจองของวันนี้แยกต่างหาก)
+  // สถานะห้อง ณ ตอนนี้ (การจองของวันนี้แยกต่างหาก)
   let todayBookings = [];
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-  const unsubToday = watch(query(companyCol(ctx.companyId, 'bookings'),
-    where('status', 'in', ['approved', 'pending']),
-    where('start', '>=', Timestamp.fromDate(addDays(new Date(), -1))),
-    where('start', '<', Timestamp.fromDate(addDays(new Date(), 1))),
-    orderBy('start')), (rows) => { todayBookings = rows; drawNow(); });
+  const unsubToday = poll(async () => (await call('listBookings', {
+    from: addDays(new Date(), -1).getTime(), to: addDays(new Date(), 1).getTime(), statuses: ['approved', 'pending'],
+  })).bookings, (rows) => { todayBookings = rows; drawNow(); });
 
   function drawNow() {
     const now = Date.now();

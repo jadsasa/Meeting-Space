@@ -1,32 +1,55 @@
-// ตัวช่วยอ่านข้อมูล Firestore (อ่านอย่างเดียว — การเขียนทำผ่าน Cloud Functions)
-import { db, SDK } from './firebase.js';
+// อ่านข้อมูลแบบใกล้ realtime: โหลดซ้ำเป็นรอบ + โหลดทันทีเมื่อมีการแก้ไขข้อมูล / กลับมาที่แท็บ
+import { call } from './api.js';
 
-const fs = await import(`${SDK}/firebase-firestore.js`);
-export const { collection, doc, query, where, orderBy, limit, onSnapshot, getDocs, getDoc, Timestamp,
-  getCountFromServer, getAggregateFromServer, sum, count } = fs;
+const DEFAULT_INTERVAL = 20_000;
 
-export const companyCol = (companyId, name) => collection(db, 'companies', companyId, name);
+/**
+ * เรียก fetcher ซ้ำเป็นรอบ แล้วส่งผลให้ cb — คืนฟังก์ชันหยุด
+ * โหลดใหม่ทันทีเมื่อ: มีการบันทึกข้อมูล (event data-changed), กลับมาที่แท็บ, ออนไลน์อีกครั้ง
+ */
+export function poll(fetcher, cb, { interval = DEFAULT_INTERVAL, onError } = {}) {
+  let stopped = false;
+  let timer = null;
+  let running = false;
+  let again = false;
+  let last;
 
-const byName = (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || String(a.name).localeCompare(String(b.name), 'th');
-
-/** ติดตามรายการแบบ realtime — คืนฟังก์ชันยกเลิก */
-export function watch(q, cb, onError) {
-  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => {
-    console.error(err);
-    onError?.(err);
-  });
+  const run = async () => {
+    if (stopped) return;
+    if (running) { again = true; return; }
+    running = true;
+    clearTimeout(timer);
+    try {
+      const value = await fetcher();
+      // วาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยน — กันหน้าจอกะพริบ/animation เล่นซ้ำทุกรอบ
+      const sig = JSON.stringify(value);
+      if (!stopped && sig !== last) { last = sig; cb(value); }
+    } catch (err) {
+      if (!stopped) { console.error(err); onError?.(err); }
+    } finally {
+      running = false;
+      if (!stopped) {
+        if (again) { again = false; run(); } else timer = setTimeout(run, document.hidden ? interval * 3 : interval);
+      }
+    }
+  };
+  const onVisible = () => { if (!document.hidden) run(); };
+  document.addEventListener('data-changed', run);
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', run);
+  run();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    document.removeEventListener('data-changed', run);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('online', run);
+  };
 }
 
-export const watchRooms = (companyId, cb, onError) =>
-  watch(companyCol(companyId, 'rooms'), (rows) => cb(rows.sort(byName)), onError);
+export const watchRooms = (_companyId, cb, onError) => poll(async () => (await call('listRooms')).rooms, cb, { interval: 60_000, onError });
+export const watchEquipment = (_companyId, cb, onError) => poll(async () => (await call('listEquipment')).equipment, cb, { interval: 60_000, onError });
+export const watchUsers = (_companyId, cb, onError) => poll(async () => (await call('listUsers')).users, cb, { interval: 60_000, onError });
 
-export const watchEquipment = (companyId, cb, onError) =>
-  watch(companyCol(companyId, 'equipment'), (rows) => cb(rows.sort(byName)), onError);
-
-export const watchUsers = (companyId, cb, onError) =>
-  watch(companyCol(companyId, 'users'), (rows) => cb(rows.sort((a, b) => String(a.displayName).localeCompare(String(b.displayName), 'th'))), onError);
-
-export async function listOnce(companyId, name) {
-  const snap = await getDocs(companyCol(companyId, name));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
+/** การจองในช่วงเวลา (ใช้กับปฏิทิน) */
+export const watchBookings = (params, cb, onError) => poll(async () => (await call('listBookings', params())).bookings, cb, { onError });

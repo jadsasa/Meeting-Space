@@ -1,4 +1,5 @@
-import { watchRooms, watchEquipment, watchUsers, watch, companyCol, query, where, orderBy, limit } from '../data.js';
+import { watchRooms, watchEquipment, watchUsers, poll } from '../data.js';
+import { call } from '../api.js';
 import { openBookingDetail } from '../booking-ui.js';
 import { approveFlow } from '../approve-ui.js';
 import { esc, toast } from '../ui.js';
@@ -36,8 +37,7 @@ export function render(el, ctx) {
   };
 
   const unsubs = [
-    watch(query(companyCol(ctx.companyId, 'bookings'), where('status', '==', 'pending'), orderBy('start'), limit(300)),
-      (rows) => { pending = rows; draw(); }, () => toast('โหลดรายการรออนุมัติไม่สำเร็จ', 'error')),
+    poll(async () => (await call('listPending')).bookings, (rows) => { pending = rows; draw(); }, { onError: () => toast('โหลดรายการรออนุมัติไม่สำเร็จ', 'error') }),
     watchRooms(ctx.companyId, (r) => { rooms = r; }),
     watchEquipment(ctx.companyId, (r) => { equipment = r; }),
     watchUsers(ctx.companyId, (r) => { users = r; }),

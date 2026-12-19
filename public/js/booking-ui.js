@@ -1,5 +1,5 @@
 // ฟอร์มจอง / รายละเอียดการจอง (ใช้ร่วมกันในหน้าปฏิทิน การจองของฉัน และอนุมัติ)
-import { call } from './firebase.js';
+import { call } from './api.js';
 import { esc, toast, openModal, withBusy, confirmDialog, statusBadge } from './ui.js';
 import { icon, renderIcons } from './icons.js';
 import { fmtDateLong, fmtRange, fmtTime, toInputDate, toHHMM, fromInput, timeOptions, durationText, toDate, addDays, THAI_DAYS, bkkParts } from './thai-date.js';

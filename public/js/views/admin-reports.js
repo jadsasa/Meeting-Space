@@ -1,5 +1,5 @@
 // Module 6: รายงาน — อัตราการใช้ห้อง ผู้จองสูงสุด ช่วงเวลายอดนิยม + Export Excel/PDF
-import { companyCol, query, where, orderBy, limit, getDocs, Timestamp, getAggregateFromServer, getCountFromServer, sum, count, listOnce } from '../data.js';
+import { call } from '../api.js';
 import { esc, toast, withBusy, loadScript, STATUS_TEXT, emptyState } from '../ui.js';
 import { icon, renderIcons } from '../icons.js';
 import { fmtDate, fmtDateTime, fmtDayMonth, fmtTime, toInputDate, fromInput, addDays, bkkParts, bkkDate, toDate, THAI_DAYS } from '../thai-date.js';
@@ -69,39 +69,23 @@ export function render(el, ctx) {
     el.querySelector('#pdf').disabled = true;
 
     try {
-      const bookingsCol = companyCol(ctx.companyId, 'bookings');
-      const inRange = [where('start', '>=', Timestamp.fromDate(fromD)), where('start', '<', Timestamp.fromDate(toD))];
-      const rooms = (await listOnce(ctx.companyId, 'rooms')).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name, 'th'));
-
-      // Aggregation queries (นับ/รวมที่ฝั่ง server ไม่ต้องดึงเอกสาร)
-      const [totalAgg, lostCount, pendingCount, perRoom, listSnap] = await Promise.all([
-        getAggregateFromServer(query(bookingsCol, where('status', 'in', USED), ...inRange), { n: count(), minutes: sum('durationMinutes') }),
-        getCountFromServer(query(bookingsCol, where('status', 'in', LOST), ...inRange)),
-        getCountFromServer(query(bookingsCol, where('status', '==', 'pending'), ...inRange)),
-        Promise.all(rooms.map((r) => getAggregateFromServer(query(bookingsCol, where('roomId', '==', r.id), where('status', 'in', USED), ...inRange), { n: count(), minutes: sum('durationMinutes') }))),
-        getDocs(query(bookingsCol, ...inRange, orderBy('start'), limit(MAX_ROWS))),
-      ]);
-
-      const all = listSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      // รวมยอดด้วย SQL ฝั่ง server (aggregation) + รายการจองสำหรับรายละเอียด
+      const [{ rooms: roomList }, rep] = await Promise.all([call('listRooms'), call('getReport', { from: fromD.getTime(), to: toD.getTime() })]);
+      const rooms = roomList;
+      const all = rep.bookings;
       const used = all.filter((b) => USED.includes(b.status));
       const s = ctx.settings;
       const dayMinutes = toMin(s.businessEnd) - toMin(s.businessStart);
       const days = workingDaysBetween(fromD, toD, s.workingDays);
       const capacityMinutes = days * dayMinutes;
 
-      const roomRows = rooms.map((r, i) => {
-        const a = perRoom[i].data();
+      const roomRows = rooms.map((r) => {
+        const a = rep.perRoom.find((x) => x.roomId === r.id) || { bookings: 0, minutes: 0 };
         const minutes = a.minutes || 0;
-        return { id: r.id, name: r.name + (r.active === false ? ' (ปิดใช้งาน)' : ''), bookings: a.n, minutes, utilization: capacityMinutes ? minutes / capacityMinutes : 0, color: r.color };
+        return { id: r.id, name: r.name + (r.active === false ? ' (ปิดใช้งาน)' : ''), bookings: a.bookings, minutes, utilization: capacityMinutes ? minutes / capacityMinutes : 0, color: r.color };
       }).filter((r) => r.bookings || !r.name.includes('(ปิดใช้งาน)'));
 
-      const byUser = new Map();
-      for (const b of used) {
-        const u = byUser.get(b.userId) || { name: b.userName, email: b.userEmail, bookings: 0, minutes: 0 };
-        u.bookings++; u.minutes += b.durationMinutes || 0;
-        byUser.set(b.userId, u);
-      }
-      const topBookers = [...byUser.values()].sort((a, b) => b.bookings - a.bookings || b.minutes - a.minutes).slice(0, 10);
+      const topBookers = rep.topBookers;
 
       // ความนิยมรายชั่วโมง (นับทุกชั่วโมงที่ห้องถูกใช้) และ ตาราง วัน × ชั่วโมง
       const startH = Math.floor(toMin(s.businessStart) / 60);
@@ -118,10 +102,10 @@ export function render(el, ctx) {
       }
       const popularHours = hourCounts.map((c, i) => ({ label: `${String(startH + i).padStart(2, '0')}:00 น.`, count: Math.round(c * 10) / 10 }));
 
-      const t = totalAgg.data();
+      const t = rep.totals;
       report = {
-        from: fromD, to: addDays(toD, -1), truncated: listSnap.size >= MAX_ROWS,
-        totals: { used: t.n, minutes: t.minutes || 0, lost: lostCount.data().count, pending: pendingCount.data().count, avgUtil: capacityMinutes && rooms.length ? (t.minutes || 0) / (capacityMinutes * Math.max(1, roomRows.filter((r) => !r.name.includes('(ปิดใช้งาน)')).length)) : 0, days },
+        from: fromD, to: addDays(toD, -1), truncated: rep.truncated,
+        totals: { used: t.used, minutes: t.minutes || 0, lost: t.lost, pending: t.pending, avgUtil: capacityMinutes && rooms.length ? (t.minutes || 0) / (capacityMinutes * Math.max(1, roomRows.filter((r) => !r.name.includes('(ปิดใช้งาน)')).length)) : 0, days },
         rooms: roomRows, topBookers, popularHours, heat, startH, all,
       };
       draw();

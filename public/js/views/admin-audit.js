@@ -1,4 +1,5 @@
-import { watch, companyCol, query, orderBy, limit, where, Timestamp } from '../data.js';
+import { poll } from '../data.js';
+import { call } from '../api.js';
 import { esc, toast, emptyState } from '../ui.js';
 import { fmtDateTime, fromInput, toInputDate, addDays } from '../thai-date.js';
 
@@ -57,11 +58,11 @@ export function render(el, ctx) {
     unsub?.();
     const to = el.querySelector('#to').value;
     const end = to ? addDays(fromInput(to, '00:00'), 1) : addDays(new Date(), 1);
-    unsub = watch(query(companyCol(ctx.companyId, 'auditLogs'), where('at', '<', Timestamp.fromDate(end)), orderBy('at', 'desc'), limit(300)),
-      (rows) => { logs = rows; draw(); }, () => toast('โหลดประวัติไม่สำเร็จ', 'error'));
+    unsub = poll(async () => (await call('listAudit', { before: end.getTime(), group: typeSel.value })).logs,
+      (rows) => { logs = rows; draw(); }, { interval: 60_000, onError: () => toast('โหลดประวัติไม่สำเร็จ', 'error') });
   };
   el.querySelector('#to').addEventListener('change', subscribe);
-  typeSel.addEventListener('change', draw);
+  typeSel.addEventListener('change', subscribe);
   subscribe();
   return () => unsub?.();
 }

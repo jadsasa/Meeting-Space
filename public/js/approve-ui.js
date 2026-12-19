@@ -1,5 +1,5 @@
 // ขั้นตอนอนุมัติ/ไม่อนุมัติ (ใช้จากหน้าอนุมัติ และจากปฏิทินสำหรับ Admin)
-import { call } from './firebase.js';
+import { call } from './api.js';
 import { toast, confirmDialog, openModal } from './ui.js';
 import { fmtRange } from './thai-date.js';
 

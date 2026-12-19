@@ -1,6 +1,7 @@
 // App shell: router (hash), เมนูตามบทบาท, ข้อมูลผู้ใช้
 import { requireSession, logout } from './session.js';
-import { thaiError } from './firebase.js';
+import { thaiError, call } from './api.js';
+import { poll } from './data.js';
 import { esc, initials, ROLE_TEXT, loader, toast } from './ui.js';
 import { icon, renderIcons, logo, lockArt } from './icons.js';
 import { renderThemePicker } from './theme.js';
@@ -71,8 +72,7 @@ ctx.navigate = (path) => { location.hash = `#${path}`; };
 
 // จำนวนรายการรออนุมัติบนเมนู (Admin)
 if (ctx.isAdmin) {
-  const { watch, companyCol, query, where, limit } = await import('./data.js');
-  watch(query(companyCol(ctx.companyId, 'bookings'), where('status', '==', 'pending'), limit(100)), (rows) => ctx.setBadge('pending', rows.length));
+  poll(async () => (await call('countPending')).count, (n) => ctx.setBadge('pending', n), { interval: 45_000 });
 }
 
 // ---------- Router ----------
@@ -121,7 +121,6 @@ async function render() {
 
 window.addEventListener('hashchange', render);
 window.addEventListener('unhandledrejection', (e) => {
-  const err = e.reason;
-  if (err?.code === 'permission-denied') toast('คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้', 'error');
+  if (e.reason?.code === 'permission-denied') toast(e.reason.thai || 'คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้', 'error');
 });
 render();

@@ -1,18 +1,12 @@
 // Module 7: บริษัทและแพ็กเกจ (เจ้าของบริษัท)
-import { call } from '../firebase.js';
-import { companyCol, query, where, getCountFromServer, getAggregateFromServer, count, Timestamp, watchUsers } from '../data.js';
+import { call } from '../api.js';
+import { watchUsers } from '../data.js';
 import { esc, toast, withBusy, confirmDialog, ROLE_TEXT } from '../ui.js';
 import { icon, renderIcons } from '../icons.js';
-import { fmtDateTime, addDays } from '../thai-date.js';
+import { fmtDateTime } from '../thai-date.js';
 
 export async function render(el, ctx) {
-  const [{ plans }, rooms, users, last30] = await Promise.all([
-    call('getPlans'),
-    getCountFromServer(query(companyCol(ctx.companyId, 'rooms'), where('active', '==', true))),
-    getCountFromServer(query(companyCol(ctx.companyId, 'users'), where('active', '==', true))),
-    getAggregateFromServer(query(companyCol(ctx.companyId, 'bookings'), where('start', '>=', Timestamp.fromDate(addDays(new Date(), -30)))), { n: count() }),
-  ]);
-  const usage = { rooms: rooms.data().count, users: users.data().count, bookings: last30.data().n };
+  const { plans, usage } = await call('getCompanyOverview');
   const current = ctx.company.plan || 'free';
 
   el.innerHTML = `

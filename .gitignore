@@ -32,3 +32,7 @@ emulator-data/
 Thumbs.db
 .vscode/
 .idea/
+
+# Wrangler
+.wrangler/
+.dev.vars
