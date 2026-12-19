@@ -1,0 +1,71 @@
+rules_version = '2';
+
+// ระบบจองห้องประชุม (Multi-tenant)
+// - ทุกการอ่านตรวจ companyId และ role จาก Custom Claims (request.auth.token)
+// - ทุกการเขียนทำผ่าน Cloud Functions (Admin SDK) เท่านั้น — client เขียนตรงไม่ได้
+//   โดยเฉพาะ bookings / bookingSlots เพื่อให้กันเวลาชนด้วย transaction ฝั่ง server
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isMember(companyId) {
+      return signedIn()
+        && request.auth.token.companyId == companyId
+        && request.auth.token.role in ['company', 'admin', 'user'];
+    }
+    function isAdmin(companyId) {
+      return isMember(companyId) && request.auth.token.role in ['company', 'admin'];
+    }
+
+    match /companies/{companyId} {
+      allow read: if isMember(companyId);
+      allow write: if false;
+
+      match /rooms/{roomId} {
+        allow read: if isMember(companyId);
+        allow write: if false;
+      }
+      match /equipment/{equipmentId} {
+        allow read: if isMember(companyId);
+        allow write: if false;
+      }
+      match /settings/{settingId} {
+        allow read: if isMember(companyId);
+        allow write: if false;
+      }
+      match /bookings/{bookingId} {
+        allow read: if isMember(companyId);
+        allow write: if false;
+      }
+      match /bookingSlots/{slotId} {
+        allow read: if isMember(companyId);
+        allow write: if false;
+      }
+      // รายชื่อสมาชิก (ใช้เลือกผู้เข้าร่วมประชุม) — สมาชิกในบริษัทเดียวกันอ่านได้
+      match /users/{uid} {
+        allow read: if isMember(companyId);
+        allow write: if false;
+      }
+      match /auditLogs/{logId} {
+        allow read: if isAdmin(companyId);
+        allow write: if false;
+      }
+      match /invites/{code} {
+        allow read: if isAdmin(companyId);
+        allow write: if false;
+      }
+    }
+
+    // ตัวชี้โค้ดคำเชิญ → บริษัท (ใช้โดย Cloud Functions เท่านั้น)
+    match /inviteCodes/{code} {
+      allow read, write: if false;
+    }
+
+    // ปฏิเสธทุกอย่างที่ไม่ได้ระบุไว้
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
