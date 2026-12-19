@@ -46,13 +46,19 @@
   row('Cloudflare (หน้าเว็บโหลดได้)')('ok', location.host);
   const setApi = row('Worker API + D1');
   const setMail = row('อีเมล (Resend)');
+  const setCaptcha = row('กันบอท (Turnstile)');
+  const setAlert = row('แจ้งเตือนเมื่อระบบผิดพลาด');
   try {
     const h = await fetch('/api/health').then((r) => r.json());
     setApi(h.ok ? 'ok' : 'fail', `database: ${h.database} · ${h.time}`);
     setMail(h.email ? 'ok' : 'skip', h.email ? 'ตั้ง RESEND_API_KEY และ EMAIL_FROM แล้ว' : 'ยังไม่ได้ตั้ง secret RESEND_API_KEY (ระบบใช้งานได้ แต่จะไม่ส่งอีเมล)');
+    setCaptcha(h.captcha ? 'ok' : 'skip', h.captcha ? 'ตรวจหน้าสมัครและลืมรหัสผ่านแล้ว' : 'ยังไม่ได้ตั้ง secret TURNSTILE_SECRET_KEY (สมัครได้โดยไม่ต้องยืนยัน)');
+    setAlert(h.alerts && h.email ? 'ok' : 'skip', h.alerts && h.email ? 'ส่งอีเมลถึง ALERT_EMAIL ไม่เกินชั่วโมงละครั้ง' : 'ต้องตั้ง ALERT_EMAIL และระบบอีเมลก่อน');
   } catch (e) {
     setApi('fail', e.message);
     setMail('skip', '-');
+    setCaptcha('skip', '-');
+    setAlert('skip', '-');
   }
 </script>
 </body>

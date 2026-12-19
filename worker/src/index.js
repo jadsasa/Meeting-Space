@@ -11,12 +11,16 @@ import * as bookings from './api/bookings.js';
 import * as reports from './api/reports.js';
 import { runHousekeeping } from './cron.js';
 import { emailEnabled } from './notify.js';
+import { turnstileEnabled } from './turnstile.js';
+import { recordError } from './ops.js';
 
 /** ฟังก์ชันที่เรียกผ่าน POST /api/call/<ชื่อ> (ชื่อเดียวกับเวอร์ชัน Cloud Functions เดิม) */
 const CALLS = {
   // บริษัท / สมาชิก / คำเชิญ
   registerCompany: company.registerCompany,
   createInvite: company.createInvite,
+  createInvites: company.createInvites,
+  exportCompanyData: company.exportCompanyData,
   revokeInvite: company.revokeInvite,
   getInviteInfo: company.getInviteInfo,
   acceptInvite: company.acceptInvite,
@@ -40,6 +44,7 @@ const CALLS = {
   updateBooking: bookings.updateBooking,
   cancelBooking: bookings.cancelBooking,
   checkInBooking: bookings.checkInBooking,
+  getRoomStatus: bookings.getRoomStatus,
   approveBooking: bookings.approveBooking,
   listBookings: bookings.listBookings,
   listMyBookings: bookings.listMyBookings,
@@ -57,6 +62,7 @@ const AUTH_ROUTES = {
   forgot: auth.forgotPassword,
   reset: auth.resetPassword,
   'change-password': auth.changePassword,
+  'delete-account': auth.deleteAccount,
 };
 
 async function readJson(req) {
@@ -71,7 +77,13 @@ async function handleApi(req, env, execCtx, url) {
   if (path === 'health' && req.method === 'GET') {
     let database = 'ok';
     try { await env.DB.prepare('SELECT COUNT(*) AS n FROM companies').first(); } catch (err) { database = `error: ${err.message}`; }
-    return json({ ok: database === 'ok', database, email: emailEnabled(env), time: new Date().toISOString() });
+    const ok = database === 'ok';
+    return json({ ok, database, email: emailEnabled(env), captcha: turnstileEnabled(env), alerts: Boolean(env.ALERT_EMAIL), time: new Date().toISOString() }, ok ? 200 : 503);
+  }
+
+  // ค่าที่หน้าเว็บต้องรู้ก่อนล็อกอิน (ไม่มีข้อมูลลับ)
+  if (path === 'config' && req.method === 'GET') {
+    return json({ turnstileSiteKey: turnstileEnabled(env) && env.TURNSTILE_SITE_KEY ? env.TURNSTILE_SITE_KEY : '', email: emailEnabled(env) });
   }
 
   const ctx = { env, db: env.DB, origin: url.origin, req, waitUntil: (p) => execCtx.waitUntil(p), ...(await auth.loadContext(req, env.DB)) };
@@ -111,14 +123,19 @@ export default {
       try {
         return await handleApi(req, env, execCtx, url);
       } catch (err) {
-        return errorResponse(err);
+        const res = errorResponse(err);
+        if (res.status >= 500) execCtx.waitUntil(recordError(env, `api:${url.pathname}`, err));
+        return res;
       }
     }
     return env.ASSETS.fetch(req);
   },
 
   async scheduled(_event, env, execCtx) {
-    execCtx.waitUntil(runHousekeeping(env));
+    execCtx.waitUntil(runHousekeeping(env).catch(async (err) => {
+      console.error('housekeeping failed', err?.stack || String(err));
+      await recordError(env, 'cron', err);
+    }));
   },
 };
 

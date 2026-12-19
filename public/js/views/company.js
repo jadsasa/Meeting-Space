@@ -30,6 +30,15 @@ export async function render(el, ctx) {
     </section>
   </div>
   <section class="glass card fade-in-up d2">
+    <div class="card-header"><div><h2 class="h2">สำรองข้อมูล</h2>
+      <p class="hint">ไฟล์มีข้อมูลบริษัท ผู้ใช้ ห้อง อุปกรณ์ คำเชิญ การจอง และประวัติการใช้งาน (ไม่มีรหัสผ่าน) — เก็บไว้ในที่ปลอดภัย</p></div>
+      <button class="btn btn-primary" id="backup">${icon('download')}ดาวน์โหลดข้อมูลทั้งหมด</button></div>
+    <ul class="hint" style="margin:0;padding-left:1.2rem;list-style:disc;line-height:1.9">
+      <li>ระบบส่งไฟล์สำรองทางอีเมลให้เจ้าของบริษัททุกสัปดาห์โดยอัตโนมัติ (ช่วงตี 1–ตี 5) เมื่อเปิดระบบอีเมลแล้ว</li>
+      <li>ฐานข้อมูล Cloudflare D1 เก็บจุดกู้คืนย้อนหลังประมาณ 7 วัน (Time Travel) สำหรับกู้ข้อมูลทั้งระบบกรณีฉุกเฉิน</li>
+    </ul>
+  </section>
+  <section class="glass card fade-in-up d2">
     <div class="card-header"><div><h2 class="h2">แพ็กเกจ</h2><p class="hint">ยังไม่มีการเรียกเก็บเงินในระบบ — เปลี่ยนแพ็กเกจได้ทันที ระบบบังคับใช้จำนวนห้องและผู้ใช้ตามแพ็กเกจ</p></div></div>
     <div class="grid-auto">
       ${Object.entries(plans).map(([id, p]) => `
@@ -60,6 +69,23 @@ export async function render(el, ctx) {
         ctx.company.name = name;
         document.querySelector('#brand small').textContent = name;
         toast('บันทึกข้อมูลบริษัทแล้ว', 'success');
+      } catch (err) { toast(err.thai, 'error'); }
+    });
+  });
+
+  el.querySelector('#backup').addEventListener('click', async (e) => {
+    await withBusy(e.currentTarget, async () => {
+      try {
+        const data = await call('exportCompanyData');
+        const d = new Date();
+        const name = `สำรองข้อมูล-${ctx.company.name}-${d.getFullYear() + 543}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`.replace(/[\\/:*?"<>|]/g, '');
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        const a = Object.assign(document.createElement('a'), { href: url, download: name });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast(`ดาวน์โหลดแล้ว (การจอง ${data.bookings.length.toLocaleString('th-TH')} รายการ)`, 'success');
       } catch (err) { toast(err.thai, 'error'); }
     });
   });

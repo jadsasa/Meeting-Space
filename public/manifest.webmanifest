@@ -1,0 +1,23 @@
+{
+  "name": "ระบบจองห้องประชุม",
+  "short_name": "จองห้องประชุม",
+  "description": "จองห้องประชุม ดูตาราง และ Check-in สำหรับองค์กร",
+  "lang": "th",
+  "id": "/app",
+  "start_url": "/app#/calendar",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef4ff",
+  "theme_color": "#2563eb",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "จองห้อง", "url": "/app#/calendar", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "การจองของฉัน", "url": "/app#/my-bookings", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

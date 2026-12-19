@@ -1,6 +1,6 @@
 import { call } from '../api.js';
 import { watchRooms, watchEquipment } from '../data.js';
-import { esc, toast, openModal, withBusy, confirmDialog, emptyState } from '../ui.js';
+import { esc, toast, openModal, withBusy, confirmDialog, emptyState, copyText } from '../ui.js';
 import { icon, renderIcons, roomArt } from '../icons.js';
 
 const COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#ca8a04', '#475569'];
@@ -46,6 +46,7 @@ export function render(el, ctx) {
           ${r.equipmentIds?.length ? `<div class="chips">${r.equipmentIds.map(eqName).filter(Boolean).map((n) => `<span class="chip">${esc(n)}</span>`).join('')}</div>` : ''}
           <div class="row" style="margin-top:.3rem">
             <button class="btn btn-sm" data-edit="${r.id}">${icon('pencil')}แก้ไข</button>
+            <button class="btn btn-sm" data-qr="${r.id}" title="QR Code สำหรับ Check-in หน้าห้อง">${icon('qr-code')}QR</button>
             <button class="btn btn-sm btn-ghost" data-toggle="${r.id}">${r.active === false ? `${icon('rotate-ccw')}เปิดใช้งาน` : `${icon('ban')}ปิดใช้งาน`}</button>
           </div>
         </div>
@@ -63,7 +64,9 @@ export function render(el, ctx) {
   list.addEventListener('click', async (e) => {
     const edit = e.target.closest('[data-edit]');
     const toggle = e.target.closest('[data-toggle]');
+    const qr = e.target.closest('[data-qr]');
     if (edit) openRoomForm(rooms.find((r) => r.id === edit.dataset.edit));
+    if (qr) openQr(rooms.find((r) => r.id === qr.dataset.qr));
     if (toggle) {
       const room = rooms.find((r) => r.id === toggle.dataset.toggle);
       const activate = room.active === false;
@@ -130,6 +133,41 @@ export function render(el, ctx) {
           toast(err.thai || 'บันทึกไม่สำเร็จ', 'error');
         }
       });
+    });
+  }
+
+  /** QR Code หน้าห้อง: สแกนแล้วเปิดหน้า Check-in ของห้องนั้น */
+  async function openQr(room) {
+    const { default: qrcode } = await import('../vendor/qrcode.mjs');
+    const url = `${location.origin}/checkin?room=${encodeURIComponent(room.id)}`;
+    const q = qrcode(0, 'M');
+    q.addData(url);
+    q.make();
+    const svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+    const { el: m } = openModal({
+      title: `QR Code: ${room.name}`,
+      body: `<div class="stack text-center" style="align-items:center">
+        <div style="width:min(280px,100%);background:#fff;padding:.5rem;border-radius:12px">${svg}</div>
+        <p class="hint" style="margin:0">พิมพ์ติดหน้าห้อง ผู้จองสแกนด้วยกล้องมือถือเพื่อ Check-in ได้ทันที<br>(ต้องล็อกอินในมือถือครั้งแรกครั้งเดียว)</p>
+        <div class="row" style="flex-wrap:nowrap;width:100%"><input class="input" readonly value="${esc(url)}" aria-label="ลิงก์ Check-in"><button type="button" class="btn" data-copy-url>${icon('copy')}คัดลอก</button></div>
+      </div>`,
+      footer: `<button class="btn" data-close>ปิด</button><button class="btn btn-primary" data-print>${icon('printer')}พิมพ์ป้าย</button>`,
+    });
+    renderIcons(m);
+    m.querySelector('[data-copy-url]').addEventListener('click', () => copyText(url));
+    m.querySelector('[data-print]').addEventListener('click', () => {
+      const w = window.open('', '_blank');
+      if (!w) return toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ — อนุญาต pop-up แล้วลองอีกครั้ง', 'warning');
+      w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>QR ${esc(room.name)}</title>
+        <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600&display=swap" rel="stylesheet">
+        <style>@page{size:A5;margin:12mm}body{font-family:Prompt,sans-serif;text-align:center;color:#0f172a}
+        h1{font-size:30pt;margin:0 0 4mm;border-bottom:4px solid ${esc(room.color)};display:inline-block}
+        .qr{width:95mm;margin:6mm auto}.qr svg{width:100%;height:auto}p{font-size:14pt;margin:2mm 0}.s{font-size:10pt;color:#64748b}</style></head>
+        <body><h1>${esc(room.name)}</h1>${room.location ? `<p>${esc(room.location)}</p>` : ''}
+        <div class="qr">${svg}</div><p><strong>สแกนเพื่อ Check-in</strong></p>
+        <p class="s">ถ้าไม่ Check-in ภายในเวลาที่กำหนด ระบบจะปล่อยห้องให้ผู้อื่นจองอัตโนมัติ</p>
+        <script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body></html>`);
+      w.document.close();
     });
   }
 

@@ -71,6 +71,26 @@ npx wrangler deploy
 แก้ `vars.APP_URL` ใน `wrangler.jsonc` ให้ตรงกับ URL จริง (ใช้สร้างลิงก์ในอีเมลและลิงก์เชิญ)
 `EMAIL_FROM` ช่วงทดลองใช้ `onboarding@resend.dev` (ส่งได้เฉพาะอีเมลเจ้าของบัญชี Resend) — ยืนยันโดเมนใน Resend แล้วเปลี่ยนเป็นอีเมลบริษัท
 
+### ตั้งค่าที่ต้องทำใน Cloudflare Dashboard
+Workers & Pages → `meeting-space` → Settings → Variables and Secrets → Add
+| ชื่อ | ชนิด | ใช้ทำอะไร |
+|---|---|---|
+| `RESEND_API_KEY` | **Secret** | ส่งอีเมล (แจ้งเตือนการจอง, คำเชิญ, ลืมรหัสผ่าน, สำรองข้อมูลรายสัปดาห์, แจ้งเตือนระบบ) |
+| `TURNSTILE_SECRET_KEY` | **Secret** | กันบอทหน้าสมัคร/ลืมรหัสผ่าน — คัดลอกจาก Cloudflare → Turnstile → widget `meeting-space` |
+| `ALERT_EMAIL` | Text | อีเมลที่รับแจ้งเตือนเมื่อระบบผิดพลาด (ไม่ใส่ใน repo เพราะ repo เป็นสาธารณะ) |
+
+`wrangler.jsonc` ตั้ง `keep_vars: true` ไว้ ค่าที่ตั้งใน Dashboard จึงไม่หายเมื่อ deploy ใหม่
+
+### ฟีเจอร์ดูแลระบบ
+- **Check-in ด้วย QR Code** — หน้า "ห้องประชุม" → ปุ่ม QR → พิมพ์ป้ายติดหน้าห้อง (`/checkin?room=<id>`)
+- **ไฟล์ปฏิทิน .ics** — ปุ่ม "เพิ่มลงปฏิทิน" ในรายละเอียดการจอง และแนบในอีเมลยืนยัน/แก้ไข/ยกเลิก
+- **นำเข้าพนักงานจาก Excel/CSV** — หน้า "ผู้ใช้งาน" → "นำเข้าจาก Excel" (ครั้งละไม่เกิน 200 คน)
+- **ติดตั้งเป็นแอป (PWA)** — `manifest.webmanifest` + `sw.js` (network-first, ไม่แคช `/api/*`)
+- **สำรองข้อมูล** — เจ้าของบริษัทดาวน์โหลด JSON ได้ทุกเมื่อ, ระบบส่งไฟล์สำรองทางอีเมลทุกสัปดาห์ (ตี 1–ตี 5), และ D1 Time Travel กู้ย้อนหลังได้ประมาณ 7 วัน:
+  `npx wrangler d1 time-travel restore meeting-space --timestamp=<ISO เวลา>`
+- **แจ้งเตือนเมื่อระบบผิดพลาด** — error 5xx ถูกบันทึกใน `error_events` และส่งสรุปไปที่ `ALERT_EMAIL` ไม่เกินชั่วโมงละครั้ง; `/api/health` ตอบ 503 เมื่อฐานข้อมูลใช้ไม่ได้ (ใช้กับ UptimeRobot ได้)
+- **PDPA** — หน้า `/privacy`, ผู้ใช้ลบบัญชีตัวเองได้ในหน้าโปรไฟล์ (เจ้าของบริษัท = ลบบริษัททั้งหมด)
+
 ### Deploy อัตโนมัติจาก GitHub (Workers Builds)
 Cloudflare Dashboard → Workers & Pages → Create → Import a repository → เลือก repo นี้
 - Build command: `npm install`

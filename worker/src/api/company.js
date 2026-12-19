@@ -4,9 +4,27 @@ import {
   newId, inviteCode, now, isAdminRole, getCompany, auditStmt, audit,
   requireAuth, requireMember, requireAdmin, requireOwner, toInvite,
 } from '../db.js';
-import { DEFAULT_SETTINGS, DEFAULT_PLAN, PLANS } from '../config.js';
+import { DEFAULT_SETTINGS, DEFAULT_PLAN, PLANS, TIME_ZONE } from '../config.js';
+import { emailEnabled, inviteEmail, sendEmailBatch } from '../notify.js';
+import { buildCompanyBackup } from '../backup.js';
 
 const planOf = (key) => PLANS[key] || PLANS[DEFAULT_PLAN];
+const ROLE_TEXT = { admin: 'ผู้ดูแลระบบ', user: 'ผู้ใช้งาน' };
+const fmtExpire = (ms) => new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { timeZone: TIME_ZONE, dateStyle: 'long', timeStyle: 'short' }).format(new Date(ms));
+const appBase = (ctx) => (ctx.env.APP_URL || ctx.origin).replace(/\/$/, '');
+
+/** ส่งอีเมลเชิญ (ทำงานเบื้องหลัง ไม่ทำให้หน้าเว็บรอ) — คืน true ถ้าระบบอีเมลเปิดอยู่ */
+async function queueInviteEmails(ctx, actor, items) {
+  if (!items.length || !emailEnabled(ctx.env)) return false;
+  const company = await getCompany(ctx.db, actor.companyId);
+  const messages = items.map((i) => ({
+    to: i.email,
+    idempotencyKey: `invite-${i.code}`,
+    ...inviteEmail({ companyName: company.name, inviterName: actor.name || actor.email, roleText: ROLE_TEXT[i.role], link: i.link, code: i.code, expiresText: fmtExpire(i.expiresAt) }),
+  }));
+  ctx.waitUntil(sendEmailBatch(ctx.env, messages).catch((err) => console.error('invite email', String(err))));
+  return true;
+}
 
 /** สมัครบริษัทใหม่ (ผู้สมัครเป็นเจ้าของบริษัท) */
 export async function registerCompany(ctx, data) {
@@ -44,8 +62,91 @@ export async function createInvite(ctx, data) {
       VALUES (?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?)`).bind(code, actor.companyId, role, target, maxUses, expiresAt, actor.uid, actor.email, now()),
     auditStmt(db, actor.companyId, actor, 'invite.create', `invites/${code}`, { role, email: target, maxUses, expiresInDays: days }),
   ]);
-  const base = (ctx.env.APP_URL || ctx.origin).replace(/\/$/, '');
-  return { code, link: `${base}/join?code=${code}`, expiresAt };
+  const link = `${appBase(ctx)}/join?code=${code}`;
+  const emailed = target && data.sendEmail !== false ? await queueInviteEmails(ctx, actor, [{ email: target, role, code, link, expiresAt }]) : false;
+  return { code, link, expiresAt, emailed };
+}
+
+/**
+ * เชิญหลายคนพร้อมกัน (นำเข้าจาก Excel/CSV) — คำเชิญผูกกับอีเมล ใช้ได้ครั้งเดียว
+ * data: { invites: [{ email, role }], expiresInDays, sendEmail }
+ * ผลลัพธ์แยกสถานะรายคน: created | exists (มีคำเชิญค้างอยู่ ใช้โค้ดเดิม) | member | other-company | duplicate | invalid | forbidden
+ */
+export async function createInvites(ctx, data) {
+  const actor = requireAdmin(ctx);
+  const input = Array.isArray(data.invites) ? data.invites : [];
+  if (!input.length) fail('invalid-argument', 'ไม่พบรายชื่อที่จะเชิญ');
+  if (input.length > 200) fail('invalid-argument', 'นำเข้าได้ครั้งละไม่เกิน 200 รายชื่อ');
+  const days = int(data.expiresInDays, 'อายุคำเชิญ', { min: 1, max: 30, fallback: 14 });
+  const db = ctx.db;
+  const t = now();
+  const expiresAt = t + days * 86_400_000;
+  const base = appBase(ctx);
+
+  const [mine, open] = await db.batch([
+    db.prepare('SELECT lower(email) AS email FROM members WHERE company_id = ?').bind(actor.companyId),
+    db.prepare('SELECT code, lower(email) AS email, role, expires_at FROM invites WHERE company_id = ? AND email <> \'\' AND revoked = 0 AND uses < max_uses AND expires_at > ?').bind(actor.companyId, t),
+  ]);
+  const members = new Set(mine.results.map((r) => r.email));
+  const openInvites = new Map(open.results.map((r) => [r.email, r]));
+
+  const results = [];
+  const seen = new Set();
+  for (const row of input) {
+    const raw = String(row?.email ?? '').trim();
+    let mail = '';
+    try { mail = emailField(raw, 'อีเมล', true); } catch { results.push({ email: raw, status: 'invalid', message: 'อีเมลไม่ถูกต้อง' }); continue; }
+    const role = String(row?.role ?? '').trim().toLowerCase() === 'admin' ? 'admin' : 'user';
+    if (seen.has(mail)) { results.push({ email: mail, role, status: 'duplicate', message: 'ซ้ำในไฟล์' }); continue; }
+    seen.add(mail);
+    if (role === 'admin' && actor.role !== 'company') { results.push({ email: mail, role, status: 'forbidden', message: 'เฉพาะเจ้าของบริษัทที่เชิญผู้ดูแลระบบได้' }); continue; }
+    if (members.has(mail)) { results.push({ email: mail, role, status: 'member', message: 'เป็นสมาชิกอยู่แล้ว' }); continue; }
+    const existing = openInvites.get(mail);
+    if (existing) {
+      results.push({ email: mail, role: existing.role, status: 'exists', message: 'มีคำเชิญที่ยังใช้ได้อยู่แล้ว (ใช้โค้ดเดิม)', code: existing.code, link: `${base}/join?code=${existing.code}`, expiresAt: existing.expires_at });
+      continue;
+    }
+    results.push({ email: mail, role, status: 'created', code: inviteCode(), expiresAt });
+  }
+
+  // อีเมลที่เป็นสมาชิกบริษัทอื่นอยู่แล้ว (หนึ่งบัญชีอยู่ได้บริษัทเดียว) — แจ้งให้ทราบ แต่ยังสร้างคำเชิญไว้ได้
+  const created = results.filter((r) => r.status === 'created');
+  for (let i = 0; i < created.length; i += 90) {
+    const part = created.slice(i, i + 90);
+    const { results: others } = await db.prepare(`SELECT lower(email) AS email FROM members WHERE company_id <> ? AND lower(email) IN (${part.map(() => '?').join(',')})`)
+      .bind(actor.companyId, ...part.map((r) => r.email)).all();
+    const busy = new Set(others.map((r) => r.email));
+    for (const r of part) if (busy.has(r.email)) r.warning = 'อีเมลนี้เป็นสมาชิกบริษัทอื่นอยู่ จะเข้าร่วมได้เมื่อออกจากบริษัทเดิมก่อน';
+  }
+
+  const stmts = created.map((r) => {
+    r.link = `${base}/join?code=${r.code}`;
+    return db.prepare(`INSERT INTO invites (code, company_id, role, email, max_uses, uses, expires_at, revoked, created_by, created_by_email, created_at)
+      VALUES (?, ?, ?, ?, 1, 0, ?, 0, ?, ?, ?)`).bind(r.code, actor.companyId, r.role, r.email, expiresAt, actor.uid, actor.email, t);
+  });
+  if (created.length) stmts.push(auditStmt(db, actor.companyId, actor, 'invite.bulkCreate', `companies/${actor.companyId}`, { count: created.length, expiresInDays: days }));
+  for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
+
+  const company = await getCompany(db, actor.companyId);
+  const { n } = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE company_id = ? AND active = 1').bind(actor.companyId).first();
+  const plan = planOf(company.plan);
+  const toEmail = results.filter((r) => r.status === 'created' || r.status === 'exists');
+  const emailed = data.sendEmail !== false ? await queueInviteEmails(ctx, actor, toEmail) : false;
+  return {
+    results,
+    emailed,
+    planWarning: n + created.length > plan.maxUsers
+      ? `ถ้าทุกคนตอบรับ จะมีผู้ใช้ ${n + created.length} คน เกินแพ็กเกจ ${plan.label} (${plan.maxUsers} คน) — คนที่เข้าร่วมหลังครบจำนวนจะเข้าไม่ได้`
+      : '',
+  };
+}
+
+/** ดาวน์โหลดข้อมูลทั้งหมดของบริษัท (สำรองข้อมูล / ขอข้อมูลตาม PDPA) */
+export async function exportCompanyData(ctx) {
+  const actor = requireOwner(ctx);
+  const backup = await buildCompanyBackup(ctx.db, actor.companyId);
+  await audit(ctx.db, actor.companyId, actor, 'company.export', `companies/${actor.companyId}`, { bookings: backup.bookings.length });
+  return backup;
 }
 
 export async function revokeInvite(ctx, data) {

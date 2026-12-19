@@ -1,6 +1,6 @@
-import { call } from '../api.js';
+import { call, appConfig } from '../api.js';
 import { watchUsers, poll } from '../data.js';
-import { esc, toast, openModal, withBusy, confirmDialog, copyText, ROLE_TEXT, initials, emptyState } from '../ui.js';
+import { esc, toast, openModal, withBusy, confirmDialog, copyText, ROLE_TEXT, initials, emptyState, loadScript } from '../ui.js';
 import { icon, renderIcons } from '../icons.js';
 import { fmtDateTime } from '../thai-date.js';
 
@@ -15,6 +15,7 @@ export function render(el, ctx) {
       <div><h2 class="h2">ผู้ใช้งาน</h2><p class="hint" id="user-count"></p></div>
       <div class="row">
         <input type="search" class="input" id="search" placeholder="ค้นหาชื่อหรืออีเมล" style="width:220px" aria-label="ค้นหาผู้ใช้">
+        <button class="btn" id="import">${icon('file-spreadsheet')}นำเข้าจาก Excel</button>
         <button class="btn btn-primary" id="invite">${icon('user-plus')}เชิญผู้ใช้</button>
       </div>
     </div>
@@ -133,7 +134,7 @@ export function render(el, ctx) {
           const link = `${location.origin}/join?code=${res.code}`;
           const box = m.querySelector('#inv-result');
           box.hidden = false;
-          box.innerHTML = `<div class="label">โค้ดเชิญ</div><div style="font-size:1.6rem;font-weight:600;letter-spacing:.15em">${esc(res.code)}</div>
+          box.innerHTML = `${res.emailed ? `<div class="badge approved">ส่งอีเมลเชิญไปที่ ${esc(fd.get('email'))} แล้ว</div>` : ''}<div class="label">โค้ดเชิญ</div><div style="font-size:1.6rem;font-weight:600;letter-spacing:.15em">${esc(res.code)}</div>
             <div class="label">ลิงก์เชิญ</div><div class="row" style="flex-wrap:nowrap"><input class="input" readonly value="${esc(link)}"><button type="button" class="btn" data-copy-link>${icon('copy')}คัดลอก</button></div>
             <span class="hint">ส่งลิงก์นี้ให้ผู้ถูกเชิญทางอีเมล/LINE ได้เลย</span>`;
           renderIcons(box);
@@ -143,5 +144,156 @@ export function render(el, ctx) {
     });
   });
 
+  el.querySelector('#import').addEventListener('click', () => openImport(ctx));
+
   return () => unsubs.forEach((u) => u());
+}
+
+// ---------- นำเข้ารายชื่อจาก Excel / CSV ----------
+const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+const STATUS_LABEL = {
+  created: ['approved', 'สร้างคำเชิญแล้ว'], exists: ['pending', 'มีคำเชิญอยู่แล้ว'], member: ['completed', 'เป็นสมาชิกแล้ว'],
+  duplicate: ['cancelled', 'ซ้ำ'], invalid: ['cancelled', 'อีเมลผิด'], forbidden: ['cancelled', 'ไม่มีสิทธิ์'],
+};
+
+/** แปลงแถว (array ของข้อความ) → { email, role } — ข้ามแถวหัวตารางหรือแถวที่ไม่มีอีเมลอัตโนมัติ */
+export function rowsToInvites(rows) {
+  const out = [];
+  for (const cells of rows) {
+    const vals = cells.map((c) => String(c ?? '').trim()).filter(Boolean);
+    const email = vals.find((v) => EMAIL_RE.test(v));
+    if (!email) continue;
+    const role = vals.some((v) => /^(admin|ผู้ดูแล(ระบบ)?)$/i.test(v)) ? 'admin' : 'user';
+    out.push({ email: email.toLowerCase(), role });
+  }
+  return out;
+}
+
+const parseText = (text) => text.split(/\r?\n/).map((line) => line.split(/[,;\t]/).map((c) => c.replace(/^"|"$/g, '')));
+
+async function parseFile(file) {
+  if (/\.xlsx$/i.test(file.name)) {
+    await loadScript(EXCELJS);
+    const wb = new window.ExcelJS.Workbook();
+    await wb.xlsx.load(await file.arrayBuffer());
+    const ws = wb.worksheets[0];
+    if (!ws) return [];
+    const rows = [];
+    ws.eachRow((row) => {
+      rows.push(row.values.slice(1).map((v) => (v && typeof v === 'object' ? (v.text ?? v.hyperlink?.replace(/^mailto:/, '') ?? v.result ?? '') : v)));
+    });
+    return rows;
+  }
+  if (/\.xls$/i.test(file.name)) throw Object.assign(new Error(), { thai: 'ไฟล์ .xls รุ่นเก่ายังไม่รองรับ กรุณาบันทึกเป็น .xlsx หรือ .csv ก่อน' });
+  return parseText(await file.text());
+}
+
+function downloadText(name, text, type = 'text/csv;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob(['\ufeff' + text], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+async function openImport(ctx) {
+  const cfg = await appConfig().catch(() => ({}));
+  let parsed = [];
+  const { el: m } = openModal({
+    title: 'นำเข้ารายชื่อพนักงาน',
+    wide: true,
+    body: `<form id="imp-form" class="stack">
+      <p class="hint" style="margin:0">ใช้ไฟล์ Excel (.xlsx) หรือ CSV ที่มีคอลัมน์อีเมล ถ้าต้องการให้เป็นผู้ดูแลระบบ ใส่คำว่า <code>admin</code> ในคอลัมน์บทบาท
+        — <button type="button" class="btn btn-sm btn-ghost" data-template>${icon('download')}ดาวน์โหลดไฟล์ตัวอย่าง</button></p>
+      <div class="field"><label for="imp-file">เลือกไฟล์</label><input id="imp-file" type="file" class="input" accept=".xlsx,.csv,.txt"></div>
+      <div class="field"><label for="imp-text">หรือวางรายชื่อ (บรรทัดละคน: อีเมล,บทบาท)</label>
+        <textarea id="imp-text" class="input" rows="4" placeholder="somchai@company.co.th&#10;somsri@company.co.th,admin"></textarea></div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="field"><label for="imp-days">คำเชิญมีอายุ (วัน)</label><input id="imp-days" type="number" class="input" min="1" max="30" value="14"></div>
+        <div class="field"><span class="label">ส่งอีเมลเชิญ</span>
+          <label class="check"><input type="checkbox" id="imp-mail" ${cfg.email ? 'checked' : 'disabled'}> ส่งอีเมลเชิญให้ทุกคนอัตโนมัติ</label>
+          ${cfg.email ? '' : '<span class="hint">ระบบอีเมลยังไม่ได้ตั้งค่า — ดาวน์โหลดรายการลิงก์เชิญไปส่งเองได้หลังนำเข้า</span>'}</div>
+      </div>
+      <div id="imp-preview" class="hint"></div>
+      <div id="imp-result"></div>
+    </form>`,
+    footer: `<button class="btn" data-close>ปิด</button><button class="btn btn-primary" type="submit" form="imp-form" disabled>${icon('send')}สร้างคำเชิญ</button>`,
+  });
+  renderIcons(m);
+  const submit = m.querySelector('[type=submit]');
+  const preview = m.querySelector('#imp-preview');
+  const textArea = m.querySelector('#imp-text');
+
+  const update = (rows) => {
+    parsed = rowsToInvites(rows);
+    const admins = parsed.filter((p) => p.role === 'admin').length;
+    preview.innerHTML = parsed.length
+      ? `พบ <strong>${parsed.length}</strong> รายชื่อ${admins ? ` (ผู้ดูแลระบบ ${admins} คน)` : ''}${parsed.length > 200 ? ' — <span style="color:var(--danger)">นำเข้าได้ครั้งละไม่เกิน 200 คน</span>' : ''}`
+      : 'ยังไม่พบอีเมลในข้อมูล';
+    submit.disabled = !parsed.length || parsed.length > 200;
+  };
+
+  m.querySelector('[data-template]').addEventListener('click', () => {
+    downloadText('ตัวอย่างรายชื่อพนักงาน.csv', 'email,role,name\r\nsomchai@example.com,user,สมชาย ใจดี\r\nsomsri@example.com,admin,สมศรี ขยันงาน\r\n');
+  });
+  m.querySelector('#imp-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      textArea.value = '';
+      update(await parseFile(file));
+    } catch (err) {
+      toast(err.thai || 'อ่านไฟล์ไม่สำเร็จ — ตรวจสอบว่าเป็นไฟล์ .xlsx หรือ .csv', 'error');
+    }
+  });
+  textArea.addEventListener('input', () => update(parseText(textArea.value)));
+
+  m.querySelector('#imp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await withBusy(submit, async () => {
+      try {
+        const res = await call('createInvites', {
+          invites: parsed,
+          expiresInDays: Number(m.querySelector('#imp-days').value || 14),
+          sendEmail: m.querySelector('#imp-mail').checked,
+        });
+        showResult(m, res);
+        submit.disabled = true;
+      } catch (err) { toast(err.thai, 'error'); }
+    });
+  });
+}
+
+function showResult(m, res) {
+  const box = m.querySelector('#imp-result');
+  const ok = res.results.filter((r) => r.link);
+  const count = (st) => res.results.filter((r) => r.status === st).length;
+  box.innerHTML = `<div class="glass card stack" style="gap:.6rem">
+    <div class="row" style="gap:.5rem">
+      <span class="badge approved">สร้างใหม่ ${count('created')}</span>
+      ${count('exists') ? `<span class="badge pending">มีคำเชิญอยู่แล้ว ${count('exists')}</span>` : ''}
+      ${count('member') ? `<span class="badge completed">เป็นสมาชิกแล้ว ${count('member')}</span>` : ''}
+      ${res.results.length - ok.length - count('member') ? `<span class="badge cancelled">ข้าม ${res.results.length - ok.length - count('member')}</span>` : ''}
+    </div>
+    ${res.emailed ? '<div class="hint">ระบบกำลังส่งอีเมลเชิญให้ทุกคนที่มีลิงก์ด้านล่าง</div>' : '<div class="hint">ยังไม่ได้ส่งอีเมล — ดาวน์โหลดรายการลิงก์เชิญไปส่งทางอีเมลหรือ LINE เอง</div>'}
+    ${res.planWarning ? `<div class="hint" style="color:var(--warning)">${esc(res.planWarning)}</div>` : ''}
+    <div class="row"><button type="button" class="btn btn-sm" data-dl>${icon('download')}ดาวน์โหลดลิงก์เชิญ (CSV)</button>
+      <button type="button" class="btn btn-sm" data-copy-all>${icon('copy')}คัดลอกลิงก์ทั้งหมด</button></div>
+    <div class="table-wrap" style="max-height:280px;overflow:auto"><table class="table">
+      <thead><tr><th>อีเมล</th><th>บทบาท</th><th>ผล</th></tr></thead>
+      <tbody>${res.results.map((r) => {
+        const [cls, label] = STATUS_LABEL[r.status] || ['cancelled', r.status];
+        return `<tr><td>${esc(r.email)}${r.warning ? `<div class="hint" style="color:var(--warning)">${esc(r.warning)}</div>` : ''}</td>
+          <td>${esc(ROLE_TEXT[r.role] || '-')}</td><td><span class="badge ${cls}">${esc(label)}</span>${r.message && r.status !== 'created' ? `<div class="hint">${esc(r.message)}</div>` : ''}</td></tr>`;
+      }).join('')}</tbody></table></div>
+  </div>`;
+  renderIcons(box);
+  box.querySelector('[data-dl]').addEventListener('click', () => {
+    const lines = ['อีเมล,บทบาท,โค้ดเชิญ,ลิงก์เชิญ', ...ok.map((r) => [r.email, ROLE_TEXT[r.role], r.code, r.link].map(csvCell).join(','))];
+    downloadText('ลิงก์เชิญพนักงาน.csv', lines.join('\r\n'));
+  });
+  box.querySelector('[data-copy-all]').addEventListener('click', () => copyText(ok.map((r) => `${r.email}\t${r.link}`).join('\n')));
 }

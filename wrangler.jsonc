@@ -6,6 +6,8 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  // เก็บตัวแปรที่ตั้งใน Dashboard ไว้เมื่อ deploy ใหม่ (secret ไม่ถูกลบอยู่แล้ว)
+  "keep_vars": true,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -22,13 +24,17 @@
       "migrations_dir": "migrations"
     }
   ],
-  // งานตั้งเวลา: เตือนก่อนประชุม, ปล่อยห้องเมื่อไม่ Check-in, หมดเวลาอนุมัติ, ปิดงาน
+  // งานตั้งเวลา: เตือนก่อนประชุม, ปล่อยห้องเมื่อไม่ Check-in, หมดเวลาอนุมัติ, ปิดงาน, แจ้งเตือนข้อผิดพลาด, สำรองข้อมูลรายสัปดาห์
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "APP_URL": "https://meeting-space.jadsada017367696.workers.dev",
     // ทดลอง: onboarding@resend.dev ส่งได้เฉพาะอีเมลเจ้าของบัญชี Resend — เปลี่ยนเป็นโดเมนบริษัทเมื่อยืนยันโดเมนแล้ว
-    "EMAIL_FROM": "ระบบจองห้องประชุม <onboarding@resend.dev>"
+    "EMAIL_FROM": "ระบบจองห้องประชุม <onboarding@resend.dev>",
+    // Cloudflare Turnstile (กันบอท) — site key เป็นค่าสาธารณะ ใช้งานจริงเมื่อตั้ง secret TURNSTILE_SECRET_KEY แล้ว
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAG3rIPWKrHkYBJl4"
   },
-  // Secret (ไม่อยู่ใน repo): npx wrangler secret put RESEND_API_KEY
+  // ตัวแปรที่ตั้งใน Dashboard (ไม่ใส่ใน repo สาธารณะ): ALERT_EMAIL = อีเมลที่รับแจ้งเตือนเมื่อระบบผิดพลาด (คั่นหลายอีเมลด้วย ,)
+  // Secret (ไม่อยู่ใน repo — ตั้งใน Dashboard: Settings → Variables and Secrets → ชนิด Secret):
+  //   RESEND_API_KEY, TURNSTILE_SECRET_KEY
   "observability": { "enabled": true }
 }

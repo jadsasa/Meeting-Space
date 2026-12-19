@@ -1,10 +1,12 @@
 // งานตั้งเวลา (Cron Trigger ทุก 5 นาที เขตเวลาไม่มีผล — ใช้เวลา UTC ms)
 // 1) แจ้งเตือนก่อนเริ่มประชุม  2) ปล่อยห้องเมื่อไม่ Check-in  3) ยกเลิกการจองที่หมดเวลาอนุมัติ
-// 4) ปิดงานที่สิ้นสุดแล้ว  5) ล้าง session/รหัสรีเซ็ต/ประวัติการลองล็อกอินที่หมดอายุ
+// 4) ปิดงานที่สิ้นสุดแล้ว  5) ล้าง session/รหัสรีเซ็ต/ประวัติการลองล็อกอิน/บันทึกข้อผิดพลาดที่หมดอายุ
+// 6) แจ้งเตือนข้อผิดพลาดของระบบ (ALERT_EMAIL)  7) สำรองข้อมูลรายสัปดาห์ส่งอีเมลให้เจ้าของบริษัท
 // ทำซ้ำได้อย่างปลอดภัย: ทุกการเปลี่ยนสถานะมีเงื่อนไขสถานะเดิมใน WHERE
 import { MAX_EMAILS_PER_RUN, LOGIN_WINDOW_MINUTES } from './config.js';
 import { toBooking, newId } from './db.js';
 import { notifyBookingEvent } from './notify.js';
+import { sendErrorAlert, runWeeklyBackup, recordError } from './ops.js';
 
 const SYSTEM = { uid: 'system', name: 'ระบบอัตโนมัติ', email: '' };
 
@@ -69,9 +71,16 @@ export async function runHousekeeping(env) {
     db.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
     db.prepare('DELETE FROM password_resets WHERE expires_at < ?').bind(t - 86_400_000),
     db.prepare('DELETE FROM login_attempts WHERE at < ?').bind(t - LOGIN_WINDOW_MINUTES * 60_000 * 4),
+    db.prepare('DELETE FROM error_events WHERE at < ?').bind(t - 30 * 86_400_000),
   ]);
 
-  const result = { reminders: reminded, released: released.length, expired: expired.length, completed: completed.length };
+  // 6–7) งานเสริม — ถ้าล้มเหลวไม่กระทบงานหลักข้างบน
+  let alerted = 0;
+  let backup = null;
+  try { alerted = await sendErrorAlert(env, t); } catch (err) { console.error('alert', String(err)); }
+  try { backup = await runWeeklyBackup(env, t); } catch (err) { console.error('backup', String(err)); await recordError(env, 'cron:backup', err); }
+
+  const result = { reminders: reminded, released: released.length, expired: expired.length, completed: completed.length, alerted, backup };
   console.log('housekeeping', JSON.stringify(result));
   return result;
 }

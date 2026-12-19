@@ -3,6 +3,7 @@ import { currentUser } from '../session.js';
 import { toast, withBusy, esc, ROLE_TEXT } from '../ui.js';
 import { inviteArt, renderIcons } from '../icons.js';
 import { fmtDateTime } from '../thai-date.js';
+import { mountCaptcha } from '../captcha.js';
 
 document.getElementById('mascot').innerHTML = inviteArt('mascot');
 renderIcons();
@@ -36,7 +37,7 @@ form.querySelectorAll('[data-mode]').forEach((btn) => btn.addEventListener('clic
     b.setAttribute('aria-selected', String(on));
   });
   form.password.autocomplete = mode === 'new' ? 'new-password' : 'current-password';
-  form.querySelector('[data-new-only]').hidden = mode !== 'new';
+  form.querySelectorAll('[data-new-only]').forEach((n) => { n.hidden = mode !== 'new'; });
 }));
 
 async function checkCode() {
@@ -57,6 +58,8 @@ async function checkCode() {
   });
 }
 
+const captchaReady = me ? Promise.resolve({ enabled: false, token: () => '', reset() {} }) : mountCaptcha(document.getElementById('captcha'));
+
 document.getElementById('check-code').addEventListener('click', checkCode);
 const fromUrl = new URLSearchParams(location.search).get('code');
 if (fromUrl) { form.code.value = fromUrl.toUpperCase(); checkCode(); }
@@ -73,7 +76,9 @@ form.addEventListener('submit', async (e) => {
         const password = form.password.value;
         if (mode === 'new') {
           if (password.length < 8) throw Object.assign(new Error(), { thai: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' });
-          await auth.signup(email, password, displayName);
+          const captcha = await captchaReady;
+          if (captcha.enabled && !captcha.token()) throw Object.assign(new Error(), { thai: 'กรุณารอให้กล่องยืนยันว่าไม่ใช่บอทผ่านก่อน แล้วกดอีกครั้ง' });
+          try { await auth.signup(email, password, displayName, captcha.token()); } finally { captcha.reset(); }
         } else {
           await auth.login(email, password);
         }

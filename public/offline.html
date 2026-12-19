@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef4ff" />
+  <meta name="description" content="ออฟไลน์" />
+  <title>ออฟไลน์ — ระบบจองห้องประชุม</title>
+  <script>(function(){try{var t=localStorage.getItem('mrb-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})();</script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="จองห้องประชุม" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
+  <link rel="stylesheet" href="/css/app.css" />
+  </head>
+<body>
+  <div class="app-bg" aria-hidden="true"></div>
+  <main class="auth-wrap">
+    <section class="auth-card glass text-center stack" style="align-items:center">
+      <img src="/favicon.svg" alt="" width="96" height="96">
+      <h1 class="h1">ไม่ได้เชื่อมต่ออินเทอร์เน็ต</h1>
+      <p class="muted">ระบบจองห้องประชุมต้องใช้อินเทอร์เน็ตเพื่อดูตารางล่าสุดและป้องกันการจองชนกัน<br>ตรวจสอบ Wi-Fi หรือเน็ตมือถือ แล้วลองอีกครั้ง</p>
+      <button class="btn btn-primary" onclick="location.reload()">ลองอีกครั้ง</button>
+    </section>
+  </main>
+  <script>addEventListener('online', () => location.reload());</script>
+</body>
+</html>

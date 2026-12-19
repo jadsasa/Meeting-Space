@@ -1,4 +1,5 @@
 // App shell: router (hash), เมนูตามบทบาท, ข้อมูลผู้ใช้
+import './pwa.js';
 import { requireSession, logout } from './session.js';
 import { thaiError, call } from './api.js';
 import { poll } from './data.js';

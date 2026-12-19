@@ -9,7 +9,7 @@ import { fail, str, idList, email as emailField, parseDate, id as idField } from
 import {
   newId, now, isAdminRole, getSettings, auditStmt, requireMember, requireAdmin, toBooking, chunk, placeholders,
 } from '../db.js';
-import { slotStarts, validateWindow, expandRecurrence, deriveTimes, bkkParts, dateKey } from '../time.js';
+import { slotStarts, validateWindow, expandRecurrence, deriveTimes, bkkParts, bkkDate, dateKey } from '../time.js';
 import { notifyBookingEvent } from '../notify.js';
 
 const ACTIVE = ['approved', 'pending'];
@@ -403,4 +403,51 @@ export async function countPending(ctx) {
   const m = requireAdmin(ctx);
   const r = await ctx.db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE company_id = ? AND status = 'pending'`).bind(m.companyId).first();
   return { count: r.n };
+}
+
+/**
+ * สถานะห้องสำหรับหน้า Check-in ด้วย QR Code ที่ติดหน้าห้อง (/checkin?room=<id>)
+ * คืนรายการจองของห้องวันนี้ และการจองที่ผู้ใช้คนนี้ Check-in ได้ตอนนี้ (ถ้ามี)
+ */
+export async function getRoomStatus(ctx, data) {
+  const m = requireMember(ctx);
+  const db = ctx.db;
+  const roomId = idField(data.roomId, 'ห้อง');
+  const room = await db.prepare('SELECT id, name, location, color, capacity, active FROM rooms WHERE id = ? AND company_id = ?').bind(roomId, m.companyId).first();
+  if (!room) fail('not-found', 'ไม่พบห้องนี้ในบริษัทของคุณ — QR Code อาจเป็นของบริษัทอื่นหรือห้องถูกลบไปแล้ว');
+  const settings = await getSettings(db, m.companyId);
+  const t = now();
+  const p = bkkParts(new Date(t));
+  const dayStart = bkkDate(p.y, p.m, p.d).getTime();
+  const { results } = await db.prepare(`SELECT * FROM bookings WHERE room_id = ? AND company_id = ? AND start < ? AND "end" > ?
+    AND status IN ('approved','pending') ORDER BY start LIMIT 30`).bind(roomId, m.companyId, dayStart + 86_400_000, dayStart).all();
+  const today = results.map(toBooking);
+
+  const canAct = (b) => b.userId === m.uid || (b.attendees || []).some((a) => a.uid === m.uid) || isAdminRole(m.role);
+  const openAt = (b) => b.start - settings.checkInOpenMinutesBefore * 60_000;
+  const closeAt = (b) => b.checkInDeadline ?? b.end;
+  const inWindow = (b) => b.status === 'approved' && !b.checkedIn && t >= openAt(b) && t <= closeAt(b);
+  // เลือกการจองของตัวเองก่อน ถ้าเป็นผู้ดูแลค่อยเลือกของคนอื่น
+  const candidates = today.filter((b) => inWindow(b) && canAct(b))
+    .sort((a, b) => Number(b.userId === m.uid) - Number(a.userId === m.uid) || a.start - b.start);
+  const mine = today.filter((b) => b.userId === m.uid || (b.attendees || []).some((a) => a.uid === m.uid));
+
+  let message = '';
+  if (!candidates.length) {
+    const next = mine.find((b) => b.status === 'approved' && !b.checkedIn && t < openAt(b));
+    const pending = mine.find((b) => b.status === 'pending' && b.end > t);
+    const done = mine.find((b) => b.checkedIn && b.end > t);
+    if (done) message = 'คุณ Check-in การประชุมนี้แล้ว';
+    else if (next) message = `ยังไม่ถึงเวลา Check-in — เริ่ม Check-in ได้ ${settings.checkInOpenMinutesBefore} นาทีก่อนประชุม`;
+    else if (pending) message = 'การจองของคุณยังรอผู้ดูแลอนุมัติ';
+    else message = 'ตอนนี้คุณไม่มีการจองห้องนี้ที่ Check-in ได้';
+  }
+  const view = (b) => ({ id: b.id, title: b.title, start: b.start, end: b.end, userName: b.userName, status: b.status, checkedIn: b.checkedIn, mine: b.userId === m.uid });
+  return {
+    room: { id: room.id, name: room.name, location: room.location, color: room.color, capacity: room.capacity, active: !!room.active },
+    today: today.map(view),
+    checkIn: candidates[0] ? { ...view(candidates[0]), deadline: closeAt(candidates[0]) } : null,
+    message,
+    checkInRequired: !!settings.checkInRequired,
+  };
 }

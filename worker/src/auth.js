@@ -4,7 +4,8 @@ import {
   LOGIN_MAX_ATTEMPTS, LOGIN_MAX_ATTEMPTS_PER_IP, LOGIN_WINDOW_MINUTES,
 } from './config.js';
 import { fail, str, email as emailField, sessionCookie, parseCookies } from './http.js';
-import { newId, now, toMember } from './db.js';
+import { newId, now, toMember, auditStmt } from './db.js';
+import { verifyTurnstile } from './turnstile.js';
 import { sendEmail, passwordResetEmail } from './notify.js';
 
 const enc = new TextEncoder();
@@ -90,6 +91,7 @@ export async function signup(req, env, body) {
   const displayName = str(body.displayName, 'ชื่อ-นามสกุล', { min: 2, max: 80, required: true });
   const ip = req.headers.get('CF-Connecting-IP') || 'local';
   await checkRateLimit(db, [`signup:${ip}`]);
+  await verifyTurnstile(env, body.captcha, ip);
 
   const exists = await db.prepare('SELECT 1 FROM accounts WHERE email = ?').bind(mail).first();
   if (exists) fail('already-exists', 'อีเมลนี้ถูกใช้สมัครแล้ว กรุณาเข้าสู่ระบบแทน');
@@ -137,6 +139,7 @@ export async function forgotPassword(req, env, body) {
   const mail = emailField(body.email, 'อีเมล', true);
   const ip = req.headers.get('CF-Connecting-IP') || 'local';
   await checkRateLimit(db, [`forgot:${mail}`, `forgot-ip:${ip}`]);
+  await verifyTurnstile(env, body.captcha, ip);
   await recordFailure(db, [`forgot:${mail}`, `forgot-ip:${ip}`]); // นับทุกคำขอ เพื่อกันส่งอีเมลรัว ๆ
 
   const acc = await db.prepare('SELECT id, email, display_name, disabled FROM accounts WHERE email = ?').bind(mail).first();
@@ -180,4 +183,55 @@ export async function changePassword(req, env, body, ctx) {
     db.prepare('DELETE FROM sessions WHERE account_id = ? AND id <> ?').bind(ctx.account.uid, keep), // ออกจากอุปกรณ์อื่น
   ]);
   return { body: { ok: true } };
+}
+
+// ---------- ลบบัญชี (PDPA: สิทธิ์ขอให้ลบข้อมูล) ----------
+export const DELETED_NAME = 'ผู้ใช้ที่ลบบัญชีแล้ว';
+
+/**
+ * ลบบัญชีของตัวเอง
+ * - ผู้ใช้/ผู้ดูแล: ยกเลิกการจองที่ยังไม่ถึงเวลา, ลบชื่อ-อีเมลออกจากประวัติการจองและ audit log แล้วลบบัญชี
+ * - เจ้าของบริษัท: ลบบริษัทและข้อมูลทั้งหมดของบริษัท (ต้องพิมพ์ชื่อบริษัทยืนยัน) แล้วลบบัญชี
+ */
+export async function deleteAccount(req, env, body, ctx) {
+  if (!ctx.account) fail('unauthenticated', 'กรุณาเข้าสู่ระบบก่อน');
+  const db = env.DB;
+  const uid = ctx.account.uid;
+  const key = `delete:${uid}`;
+  await checkRateLimit(db, [key]);
+  const acc = await db.prepare('SELECT password_hash FROM accounts WHERE id = ?').bind(uid).first();
+  const ok = await verifyPassword(typeof body.password === 'string' ? body.password : '', acc?.password_hash);
+  if (!ok.ok) {
+    await recordFailure(db, [key]);
+    fail('permission-denied', 'รหัสผ่านไม่ถูกต้อง');
+  }
+  const m = ctx.member;
+  const t = now();
+  const stmts = [];
+  if (m && m.role === 'company') {
+    const company = await db.prepare('SELECT id, name FROM companies WHERE id = ?').bind(m.companyId).first();
+    if (String(body.confirmCompanyName ?? '').trim() !== company.name) {
+      fail('failed-precondition', 'กรุณาพิมพ์ชื่อบริษัทให้ตรงทุกตัวอักษร เพื่อยืนยันการลบบริษัทและข้อมูลทั้งหมด');
+    }
+    // ON DELETE CASCADE: สมาชิก ห้อง อุปกรณ์ คำเชิญ การจอง ช่องเวลา และ audit log ของบริษัทถูกลบตามไปด้วย
+    stmts.push(db.prepare('DELETE FROM system_state WHERE key = ?').bind(`backup:${company.id}`));
+    stmts.push(db.prepare('DELETE FROM companies WHERE id = ?').bind(company.id));
+  } else if (m) {
+    const c = m.companyId;
+    stmts.push(
+      db.prepare(`DELETE FROM booking_slots WHERE booking_id IN (SELECT id FROM bookings WHERE company_id = ? AND user_id = ?
+        AND status IN ('pending','approved') AND start > ?)`).bind(c, uid, t),
+      db.prepare(`UPDATE bookings SET status = 'cancelled', cancel_reason = 'ผู้จองลบบัญชีผู้ใช้', cancelled_by = ?, updated_at = ?
+        WHERE company_id = ? AND user_id = ? AND status IN ('pending','approved') AND start > ?`).bind(uid, t, c, uid, t),
+      db.prepare("UPDATE bookings SET user_name = ?, user_email = '' WHERE company_id = ? AND user_id = ?").bind(DELETED_NAME, c, uid),
+      db.prepare(`UPDATE bookings SET attendees = (SELECT json_group_array(json(value)) FROM json_each(bookings.attendees)
+        WHERE json_extract(value, '$.uid') IS NOT ?) WHERE company_id = ? AND attendees LIKE ?`).bind(uid, c, `%${uid}%`),
+      db.prepare("UPDATE audit_logs SET actor_email = '', actor_name = ? WHERE company_id = ? AND actor_id = ?").bind(DELETED_NAME, c, uid),
+      auditStmt(db, c, { uid, email: '', name: DELETED_NAME }, 'member.deleteAccount', `users/${uid}`, {}),
+    );
+  }
+  stmts.push(db.prepare('DELETE FROM login_attempts WHERE key = ?').bind(key));
+  stmts.push(db.prepare('DELETE FROM accounts WHERE id = ?').bind(uid)); // CASCADE: sessions, password_resets, members
+  await db.batch(stmts);
+  return { body: { ok: true }, cookie: cookieFor(req, '', 0) };
 }

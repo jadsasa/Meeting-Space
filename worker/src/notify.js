@@ -2,29 +2,60 @@
 // เตรียมโครงสำหรับ LINE Messaging API ไว้ใน sendLine() (ไม่ใช้ LINE Notify เพราะปิดบริการแล้ว)
 import { render } from './templates.js';
 import { getSettings } from './db.js';
+import { buildIcs } from '../../public/js/ics.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const emailEnabled = (env) => Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
 
-/** ส่งอีเมล (ส่งแยกทีละผู้รับ เพื่อไม่เปิดเผยอีเมลผู้รับคนอื่น) — คืนจำนวนที่ส่ง */
-export async function sendEmail(env, { to, subject, html, text, idempotencyKey }) {
+const RESEND = 'https://api.resend.com';
+const MAX_ATTACHMENT_RECIPIENTS = 20; // ไฟล์แนบต้องส่งทีละฉบับ (batch ของ Resend ไม่รองรับไฟล์แนบ) — จำกัดเพื่อไม่ให้เกินโควตา subrequest
+
+/** แปลงข้อความ UTF-8 เป็น base64 (สำหรับไฟล์แนบ) */
+export function toBase64(textOrBytes) {
+  const bytes = typeof textOrBytes === 'string' ? new TextEncoder().encode(textOrBytes) : textOrBytes;
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/**
+ * ส่งอีเมล (ส่งแยกทีละผู้รับ เพื่อไม่เปิดเผยอีเมลผู้รับคนอื่น) — คืนจำนวนที่ส่ง
+ * attachments: [{ filename, content (base64), contentType }]
+ */
+export async function sendEmail(env, { to, subject, html, text, idempotencyKey, attachments }) {
   const recipients = [...new Set((to || []).filter(Boolean).map((e) => e.toLowerCase()))];
   if (!recipients.length) return 0;
   if (!emailEnabled(env)) {
     console.log('ยังไม่ได้ตั้งค่า RESEND_API_KEY/EMAIL_FROM — ข้ามการส่งอีเมล', subject);
     return 0;
   }
+  const headers = (key) => ({
+    Authorization: `Bearer ${env.RESEND_API_KEY}`,
+    'Content-Type': 'application/json',
+    ...(key ? { 'Idempotency-Key': key.slice(0, 256) } : {}),
+  });
   let sent = 0;
+
+  if (attachments?.length) {
+    const files = attachments.map((a) => ({ filename: a.filename, content: a.content, content_type: a.contentType }));
+    for (const [i, email] of recipients.slice(0, MAX_ATTACHMENT_RECIPIENTS).entries()) {
+      const res = await fetch(`${RESEND}/emails`, {
+        method: 'POST',
+        headers: headers(idempotencyKey && `${idempotencyKey}-a${i}`),
+        body: JSON.stringify({ from: env.EMAIL_FROM, to: [email], subject, html, text, attachments: files }),
+      });
+      if (res.ok) sent++;
+      else console.error('Resend error', res.status, await res.text());
+    }
+    return sent;
+  }
+
   for (let i = 0; i < recipients.length; i += 100) {
     const batch = recipients.slice(i, i + 100).map((email) => ({ from: env.EMAIL_FROM, to: [email], subject, html, text }));
-    const res = await fetch('https://api.resend.com/emails/batch', {
+    const res = await fetch(`${RESEND}/emails/batch`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-        ...(idempotencyKey ? { 'Idempotency-Key': `${idempotencyKey}-${i}`.slice(0, 256) } : {}),
-      },
+      headers: headers(idempotencyKey && `${idempotencyKey}-${i}`),
       body: JSON.stringify(batch),
     });
     if (!res.ok) {
@@ -32,6 +63,27 @@ export async function sendEmail(env, { to, subject, html, text, idempotencyKey }
       continue;
     }
     sent += batch.length;
+  }
+  return sent;
+}
+
+/** ส่งอีเมลหลายฉบับที่เนื้อหาต่างกัน (เช่น คำเชิญคนละโค้ด) ครั้งละไม่เกิน 100 ฉบับต่อคำขอ */
+export async function sendEmailBatch(env, messages) {
+  if (!messages.length || !emailEnabled(env)) return 0;
+  let sent = 0;
+  for (let i = 0; i < messages.length; i += 100) {
+    const part = messages.slice(i, i + 100);
+    const res = await fetch(`${RESEND}/emails/batch`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `${part[0].idempotencyKey || 'batch'}-${part.length}-${i}`.slice(0, 256),
+      },
+      body: JSON.stringify(part.map((m) => ({ from: env.EMAIL_FROM, to: [m.to], subject: m.subject, html: m.html, text: m.text }))),
+    });
+    if (res.ok) sent += part.length;
+    else console.error('Resend error', res.status, await res.text());
   }
   return sent;
 }
@@ -56,6 +108,53 @@ export async function sendLine(env, lineUserIds, text) {
   return sent;
 }
 
+/** กรอบอีเมลแบบเรียบง่าย (ใช้กับอีเมลระบบที่ไม่ใช่การจอง) */
+function simpleEmail(title, paragraphs, button) {
+  const html = `<!doctype html><html lang="th"><body style="font-family:Prompt,'Segoe UI',Tahoma,sans-serif;background:#f1f5f9;padding:24px">
+  <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:24px">
+    <h2 style="margin:0 0 12px;color:#1e3a8a">${esc(title)}</h2>
+    ${paragraphs.map((p) => `<p style="white-space:pre-line">${esc(p)}</p>`).join('')}
+    ${button ? `<p><a href="${esc(button.link)}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 20px;border-radius:999px;text-decoration:none">${esc(button.label)}</a></p>` : ''}
+    <p style="color:#94a3b8;font-size:12px">อีเมลนี้ส่งอัตโนมัติจากระบบจองห้องประชุม</p>
+  </div></body></html>`;
+  const text = [title, '', ...paragraphs, button ? `\n${button.label}: ${button.link}` : ''].join('\n');
+  return { html, text };
+}
+
+export function inviteEmail({ companyName, inviterName, roleText, link, code, expiresText }) {
+  const subject = `คำเชิญเข้าร่วม ${companyName} — ระบบจองห้องประชุม`;
+  return {
+    subject,
+    ...simpleEmail(`คุณได้รับเชิญเข้าร่วม ${companyName}`, [
+      `${inviterName || 'ผู้ดูแลระบบ'} เชิญคุณเข้าใช้ระบบจองห้องประชุมของ ${companyName} ในบทบาท ${roleText}`,
+      `โค้ดเชิญ: ${code}\nใช้ได้ถึง ${expiresText}`,
+      'กดปุ่มด้านล่างเพื่อสมัครบัญชีและเข้าร่วมบริษัท',
+    ], { label: 'เข้าร่วมบริษัท', link }),
+  };
+}
+
+export function backupEmail({ companyName, dateText, counts }) {
+  return {
+    subject: `สำรองข้อมูลรายสัปดาห์ — ${companyName} (${dateText})`,
+    ...simpleEmail('สำรองข้อมูลรายสัปดาห์', [
+      `ไฟล์แนบคือข้อมูลทั้งหมดของ ${companyName} ณ ${dateText}`,
+      `ห้อง ${counts.rooms} · ผู้ใช้ ${counts.members} · การจอง ${counts.bookings} รายการ`,
+      'เก็บไฟล์นี้ไว้ในที่ปลอดภัย เพราะมีชื่อและอีเมลของพนักงาน ใช้กู้ข้อมูลกรณีฉุกเฉินหรือย้ายระบบได้',
+    ]),
+  };
+}
+
+export function alertEmail({ appUrl, count, samples }) {
+  return {
+    subject: `⚠️ ระบบจองห้องประชุมพบข้อผิดพลาด ${count} ครั้ง`,
+    ...simpleEmail('ระบบพบข้อผิดพลาด', [
+      `ในชั่วโมงที่ผ่านมามีข้อผิดพลาดฝั่ง server ${count} ครั้ง`,
+      `ตัวอย่าง:\n${samples.join('\n')}`,
+      'ดูรายละเอียดเพิ่มที่ Cloudflare → Workers & Pages → meeting-space → Observability',
+    ], appUrl ? { label: 'ตรวจสถานะระบบ', link: `${appUrl}/health` } : null),
+  };
+}
+
 export function passwordResetEmail({ name, link, minutes }) {
   const subject = 'ตั้งรหัสผ่านใหม่ — ระบบจองห้องประชุม';
   const text = `สวัสดี ${name}\n\nกดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (ใช้ได้ ${minutes} นาที ครั้งเดียว):\n${link}\n\nถ้าคุณไม่ได้ขอรีเซ็ตรหัสผ่าน ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้`;
@@ -69,12 +168,25 @@ export function passwordResetEmail({ name, link, minutes }) {
   return { subject, text, html };
 }
 
+const ICS_TYPES = { created: false, approved: false, updated: false, cancelled: true };
+
+/** ไฟล์ .ics แนบไปกับอีเมลยืนยัน/แก้ไข/ยกเลิก เพื่อเพิ่มลงปฏิทิน Outlook / Google ได้ทันที */
+function calendarAttachment(type, bookings, meta) {
+  if (!(type in ICS_TYPES)) return undefined;
+  const cancelled = ICS_TYPES[type];
+  const list = cancelled ? bookings : bookings.filter((b) => b.status === 'approved');
+  if (!list.length) return undefined;
+  const ics = buildIcs(list, { companyName: meta.companyName, appUrl: meta.appUrl, cancelled });
+  return [{ filename: cancelled ? 'cancel.ics' : 'meeting.ics', content: toBase64(ics), contentType: `text/calendar; charset=utf-8; method=${cancelled ? 'CANCEL' : 'PUBLISH'}` }];
+}
+
 async function dispatch(env, type, bookings, recipients, meta) {
   const msg = render(type, bookings, meta);
   return sendEmail(env, {
     to: recipients.map((r) => r.email),
     subject: msg.subject, html: msg.html, text: msg.text,
     idempotencyKey: `${type}-${bookings[0].id}-${meta.version || ''}`,
+    attachments: calendarAttachment(type, bookings, meta),
   });
 }
 

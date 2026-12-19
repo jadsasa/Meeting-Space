@@ -57,12 +57,20 @@ export async function call(name, data = {}) {
 
 export const auth = {
   me: () => request('GET', '/api/auth/me'),
-  signup: (email, password, displayName) => request('POST', '/api/auth/signup', { email, password, displayName }),
+  signup: (email, password, displayName, captcha = '') => request('POST', '/api/auth/signup', { email, password, displayName, captcha }),
   login: (email, password) => request('POST', '/api/auth/login', { email, password }),
   logout: () => request('POST', '/api/auth/logout', {}),
-  forgot: (email) => request('POST', '/api/auth/forgot', { email }),
+  forgot: (email, captcha = '') => request('POST', '/api/auth/forgot', { email, captcha }),
   reset: (token, password) => request('POST', '/api/auth/reset', { token, password }),
   changePassword: (currentPassword, newPassword) => request('POST', '/api/auth/change-password', { currentPassword, newPassword }),
+  deleteAccount: (password, confirmCompanyName = '') => request('POST', '/api/auth/delete-account', { password, confirmCompanyName }),
 };
 
 export const health = () => fetch('/api/health').then((r) => r.json());
+
+let configPromise = null;
+/** ค่าตั้งค่าสาธารณะของระบบ (เช่น site key ของ Turnstile) — โหลดครั้งเดียวต่อหน้า */
+export const appConfig = () => {
+  configPromise ||= request('GET', '/api/config').catch((err) => { configPromise = null; throw err; });
+  return configPromise;
+};

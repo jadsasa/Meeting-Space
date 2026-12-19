@@ -8,6 +8,10 @@
   <title>เข้าร่วมบริษัท — ระบบจองห้องประชุม</title>
   <script>(function(){try{var t=localStorage.getItem('mrb-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})();</script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="จองห้องประชุม" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
@@ -51,8 +55,10 @@
               <input id="password" name="password" type="password" class="input" required minlength="8" autocomplete="new-password" />
               <span class="hint" data-new-only>อย่างน้อย 8 ตัวอักษร</span>
             </div>
+            <div data-new-only><div id="captcha" hidden></div></div>
           </div>
           <p data-signed-in class="hint" hidden></p>
+          <p class="hint text-center" style="margin:0">การเข้าร่วมถือว่ายอมรับ <a href="/privacy" target="_blank" class="underline">นโยบายความเป็นส่วนตัว</a></p>
           <button type="submit" class="btn btn-primary w-full">เข้าร่วมบริษัท</button>
         </div>
       </form>
@@ -64,5 +70,6 @@
     </section>
   </main>
   <script type="module" src="/js/pages/join.js"></script>
+  <script type="module" src="/js/pwa.js"></script>
 </body>
 </html>

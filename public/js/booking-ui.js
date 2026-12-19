@@ -256,6 +256,7 @@ export function openBookingDetail(ctx, booking, { rooms, equipment, users, onApp
       canCheckIn ? `<button class="btn btn-success" data-act="checkin">${icon('check')}Check-in</button>` : '',
       canModify ? `<button class="btn btn-ghost" data-act="cancel">${icon('trash-2')}ยกเลิกการจอง</button>` : '',
       canEdit ? `<button class="btn" data-act="edit">${icon('pencil')}แก้ไข</button>` : '',
+      b.status === 'approved' && end > now ? `<button class="btn" data-act="ics" title="ดาวน์โหลดไฟล์ .ics เพื่อเพิ่มลง Outlook / Google Calendar / ปฏิทินมือถือ">${icon('calendar-plus')}เพิ่มลงปฏิทิน</button>` : '',
       '<button class="btn btn-primary" data-close>ปิด</button>',
     ].join(''),
   });
@@ -265,6 +266,7 @@ export function openBookingDetail(ctx, booking, { rooms, equipment, users, onApp
     if (!btn) return;
     const act = btn.dataset.act;
     if (act === 'edit') { close(); openBookingForm(ctx, { rooms, equipment, users, booking: b }); }
+    if (act === 'ics') downloadIcs(ctx, b);
     if (act === 'checkin') {
       await withBusy(btn, async () => {
         try { await call('checkInBooking', { bookingId: b.id }); toast('Check-in เรียบร้อย', 'success'); close(); } catch (err) { toast(err.thai, 'error'); }
@@ -314,4 +316,16 @@ function chooseScope() {
       if (b) { done = true; close(); resolve(b.dataset.scope); }
     });
   });
+}
+
+/** ดาวน์โหลดไฟล์ .ics ของการจอง (เปิดแล้วเพิ่มลงปฏิทินในเครื่องได้ทันที) */
+export async function downloadIcs(ctx, booking) {
+  const { buildIcs } = await import('./ics.js');
+  const ics = buildIcs([booking], { companyName: ctx.company?.name, appUrl: location.origin });
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: `meeting-${toDate(booking.start).toISOString().slice(0, 10)}.ics` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
