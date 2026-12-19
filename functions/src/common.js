@@ -23,6 +23,16 @@ export function callable(handler, opts = {}) {
     { region: REGION, enforceAppCheck: ENFORCE_APP_CHECK, memory: '256MiB', timeoutSeconds: 60, ...opts },
     async (request) => {
       try {
+        // ID token ยังใช้ได้สูงสุด 1 ชม. หลังถูกระงับ — ตรวจสถานะสมาชิกล่าสุดทุกครั้งที่มี companyId
+        const { companyId } = request.auth?.token || {};
+        if (companyId) {
+          const member = await db.collection('companies').doc(companyId).collection('users').doc(request.auth.uid).get();
+          if (!member.exists || member.get('active') !== true) {
+            throw new HttpsError('permission-denied', 'บัญชีของคุณถูกระงับหรือไม่ได้เป็นสมาชิกบริษัทนี้แล้ว');
+          }
+          // ใช้บทบาทล่าสุดจากฐานข้อมูล (กรณีเพิ่งถูกเปลี่ยนบทบาทแต่ token ยังเป็นค่าเดิม)
+          request.auth.token.role = member.get('role');
+        }
         return await handler(request);
       } catch (err) {
         if (err instanceof HttpsError) throw err;

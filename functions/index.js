@@ -16,3 +16,6 @@ export { createBooking, updateBooking, cancelBooking, checkInBooking } from './s
 // Module 5: อนุมัติ + แจ้งเตือน (Resend) + งานตั้งเวลาทุก 5 นาที
 export { approveBooking } from './src/approvals.js';
 export { every5Minutes } from './src/scheduled.js';
+
+// Module 7: แผงควบคุมเจ้าของบริษัท
+export { updateCompany, getPlans } from './src/company.js';
