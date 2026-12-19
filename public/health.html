@@ -54,7 +54,7 @@
     document.getElementById('build').textContent = `build ${cfg.buildInfo.commit} · ${cfg.buildInfo.env} · ${cfg.buildInfo.builtAt}`;
     fb = await import('./js/firebase.js');
     if (!fb.configReady) {
-      setConfig('fail', 'ยังไม่ได้ตั้ง Environment Variables บน Vercel: ' + cfg.missingConfigKeys.join(', '));
+      setConfig('fail', 'ยังไม่ได้ตั้ง Environment Variables บน Vercel: ' + cfg.missingConfigKeys.map((k) => 'FIREBASE_' + k.replace(/([A-Z])/g, '_$1').toUpperCase()).join(', '));
     } else {
       setConfig('ok', fb.useEmulator ? 'โหมด Emulator (localhost)' : `project: ${cfg.firebaseConfig.projectId}` + (cfg.appCheckSiteKey ? ' · App Check: เปิด' : ' · App Check: ยังไม่ตั้ง site key'));
     }
