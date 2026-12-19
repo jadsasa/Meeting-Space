@@ -83,7 +83,7 @@
 
     // Firestore: อ่านโดยไม่ล็อกอินต้องโดนปฏิเสธ = เชื่อมต่อได้และ Rules ทำงาน
     try {
-      await getDoc(doc(fb.db, 'companies', '__healthcheck__'));
+      await getDoc(doc(fb.db, 'companies', 'healthcheck-probe'));
       setDb('fail', 'อ่านได้โดยไม่ล็อกอิน — Security Rules ยังไม่ได้ deploy หรือเปิดกว้างเกินไป');
     } catch (e) {
       if (e.code === 'permission-denied') setDb('ok', 'ติดต่อได้ · Rules ปฏิเสธผู้ไม่ได้ล็อกอินถูกต้อง');
