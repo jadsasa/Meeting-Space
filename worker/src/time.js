@@ -1,4 +1,4 @@
-// ฟังก์ชันเวลาและกฎการจอง (pure — ไม่แตะ Firestore, ทดสอบได้ด้วย node --test)
+// ฟังก์ชันเวลาและกฎการจอง (pure — ไม่แตะฐานข้อมูล, ทดสอบได้ด้วย node --test)
 // เวลา Asia/Bangkok = UTC+7 ตลอดปี (ไม่มี Daylight Saving)
 import { SLOT_MINUTES } from './config.js';
 
