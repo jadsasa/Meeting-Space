@@ -69,6 +69,12 @@ ctx.setBadge = (key, n) => {
 };
 ctx.navigate = (path) => { location.hash = `#${path}`; };
 
+// จำนวนรายการรออนุมัติบนเมนู (Admin)
+if (ctx.isAdmin) {
+  const { watch, companyCol, query, where, limit } = await import('./data.js');
+  watch(query(companyCol(ctx.companyId, 'bookings'), where('status', '==', 'pending'), limit(100)), (rows) => ctx.setBadge('pending', rows.length));
+}
+
 // ---------- Router ----------
 function parseHash() {
   const raw = location.hash.replace(/^#/, '') || DEFAULT_PATH;
