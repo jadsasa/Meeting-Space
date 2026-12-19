@@ -18,7 +18,7 @@
     {
       "binding": "DB",
       "database_name": "meeting-space",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "0f87feae-389b-4cb0-8d3e-e225e28056f9",
       "migrations_dir": "migrations"
     }
   ],
