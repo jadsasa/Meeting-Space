@@ -1,0 +1,121 @@
+// App shell: router (hash), เมนูตามบทบาท, ข้อมูลผู้ใช้
+import { requireSession, logout } from './session.js';
+import { thaiError } from './firebase.js';
+import { esc, initials, ROLE_TEXT, loader, toast } from './ui.js';
+import { icon, renderIcons, logo, lockArt } from './icons.js';
+import { renderThemePicker } from './theme.js';
+
+/**
+ * เส้นทางทั้งหมดของแอป
+ * roles: บทบาทที่เข้าได้ (ไม่ระบุ = ทุกคน), group: หัวข้อในเมนู
+ * แต่ละ view export render(container, ctx) และคืนฟังก์ชัน cleanup ได้
+ */
+const ROUTES = [
+  { path: '/calendar', title: 'ปฏิทินห้องประชุม', icon: 'calendar-days', group: 'ทั่วไป', load: () => import('./views/calendar.js') },
+  { path: '/my-bookings', title: 'การจองของฉัน', icon: 'calendar-check', group: 'ทั่วไป', load: () => import('./views/my-bookings.js') },
+  { path: '/profile', title: 'โปรไฟล์ของฉัน', icon: 'user-cog', group: 'ทั่วไป', load: () => import('./views/profile.js') },
+  { path: '/admin/approvals', title: 'อนุมัติการจอง', icon: 'inbox', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], badge: 'pending', load: () => import('./views/admin-approvals.js') },
+  { path: '/admin/rooms', title: 'ห้องประชุม', icon: 'door-open', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-rooms.js') },
+  { path: '/admin/equipment', title: 'อุปกรณ์', icon: 'monitor', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-equipment.js') },
+  { path: '/admin/users', title: 'ผู้ใช้งาน', icon: 'users', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-users.js') },
+  { path: '/admin/reports', title: 'รายงาน', icon: 'chart-column', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-reports.js') },
+  { path: '/admin/settings', title: 'กฎการจอง', icon: 'settings', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-settings.js') },
+  { path: '/admin/audit', title: 'ประวัติการใช้งาน', icon: 'history', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-audit.js') },
+  { path: '/company', title: 'บริษัทและแพ็กเกจ', icon: 'building-2', group: 'เจ้าของบริษัท', roles: ['company'], load: () => import('./views/company.js') },
+];
+const DEFAULT_PATH = '/calendar';
+
+const view = document.getElementById('view');
+const shell = document.getElementById('shell');
+const titleEl = document.getElementById('page-title');
+let cleanup = null;
+let renderToken = 0;
+
+const ctx = await requireSession();
+const allowed = ROUTES.filter((r) => !r.roles || r.roles.includes(ctx.role));
+
+// ---------- ส่วนหัว / เมนู ----------
+document.getElementById('brand').innerHTML = `${logo()}<span>จองห้องประชุม<small>${esc(ctx.company.name || '')}</small></span>`;
+const displayName = ctx.profile.displayName || ctx.user.displayName || ctx.user.email;
+document.getElementById('user-name').textContent = displayName;
+document.getElementById('user-role').textContent = ROLE_TEXT[ctx.role] || '';
+document.getElementById('avatar').textContent = initials(displayName).toUpperCase();
+document.getElementById('logout').addEventListener('click', logout);
+renderThemePicker(document.getElementById('theme-picker'));
+
+const nav = document.getElementById('nav');
+let lastGroup = '';
+nav.innerHTML = allowed.map((r) => {
+  const head = r.group !== lastGroup ? `<div class="nav-title">${esc(r.group)}</div>` : '';
+  lastGroup = r.group;
+  return `${head}<a href="#${r.path}" data-path="${r.path}">${icon(r.icon)}<span>${esc(r.title)}</span>${r.badge ? `<span class="count" data-badge="${r.badge}" hidden></span>` : ''}</a>`;
+}).join('');
+renderIcons(document.getElementById('shell'));
+
+const toggle = document.getElementById('menu-toggle');
+const setNav = (open) => {
+  shell.dataset.navOpen = String(open);
+  toggle.setAttribute('aria-expanded', String(open));
+};
+toggle.addEventListener('click', () => setNav(shell.dataset.navOpen !== 'true'));
+document.getElementById('scrim').addEventListener('click', () => setNav(false));
+
+/** ให้ view อื่นอัปเดตตัวเลขบนเมนูได้ (เช่น จำนวนรออนุมัติ) */
+ctx.setBadge = (key, n) => {
+  const el = nav.querySelector(`[data-badge="${key}"]`);
+  if (!el) return;
+  el.hidden = !n;
+  el.textContent = n > 99 ? '99+' : String(n);
+};
+ctx.navigate = (path) => { location.hash = `#${path}`; };
+
+// ---------- Router ----------
+function parseHash() {
+  const raw = location.hash.replace(/^#/, '') || DEFAULT_PATH;
+  const [path, query = ''] = raw.split('?');
+  return { path: path === '/' ? DEFAULT_PATH : path, params: new URLSearchParams(query) };
+}
+
+async function render() {
+  const { path, params } = parseHash();
+  const route = allowed.find((r) => r.path === path);
+  setNav(false);
+  if (typeof cleanup === 'function') { try { cleanup(); } catch { /* ignore */ } }
+  cleanup = null;
+  const token = ++renderToken;
+
+  nav.querySelectorAll('a[data-path]').forEach((a) => {
+    if (a.dataset.path === path) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+
+  if (!route) {
+    const exists = ROUTES.some((r) => r.path === path);
+    titleEl.textContent = exists ? 'ไม่มีสิทธิ์เข้าถึง' : 'ไม่พบหน้านี้';
+    view.innerHTML = `<section class="glass card fade-in-up"><div class="empty">${lockArt()}<strong>${exists ? 'หน้านี้สำหรับผู้ดูแลระบบเท่านั้น' : 'ไม่พบหน้าที่คุณต้องการ'}</strong><a class="btn btn-primary" href="#${DEFAULT_PATH}">กลับหน้าปฏิทิน</a></div></section>`;
+    return;
+  }
+
+  titleEl.textContent = route.title;
+  document.title = `${route.title} — ระบบจองห้องประชุม`;
+  view.innerHTML = loader();
+  try {
+    const mod = await route.load();
+    if (token !== renderToken) return; // ผู้ใช้เปลี่ยนหน้าระหว่างโหลด
+    view.innerHTML = '';
+    cleanup = await mod.render(view, { ...ctx, params });
+    renderIcons(view);
+    view.focus({ preventScroll: true });
+  } catch (err) {
+    console.error(err);
+    if (token !== renderToken) return;
+    view.innerHTML = `<section class="glass card"><div class="empty">${lockArt()}<strong>โหลดหน้านี้ไม่สำเร็จ</strong><span class="hint">${esc(err.thai || thaiError(err))}</span><button class="btn" onclick="location.reload()">ลองใหม่</button></div></section>`;
+  }
+}
+
+window.addEventListener('hashchange', render);
+window.addEventListener('unhandledrejection', (e) => {
+  const err = e.reason;
+  if (err?.code === 'permission-denied') toast('คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้', 'error');
+});
+render();

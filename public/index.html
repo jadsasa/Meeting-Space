@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef4ff" />
+  <meta name="description" content="ระบบจองห้องประชุมออนไลน์สำหรับองค์กร" />
+  <title>เข้าสู่ระบบ — ระบบจองห้องประชุม</title>
+  <script>(function(){try{var t=localStorage.getItem('mrb-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})();</script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
+  <link rel="stylesheet" href="/css/app.css" />
+  <script src="https://cdn.jsdelivr.net/npm/lucide@1.94.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div class="app-bg" aria-hidden="true"></div>
+  <main class="auth-wrap">
+    <section class="auth-card glass">
+      <div id="mascot" class="fade-in-up"></div>
+      <h1 class="h1 text-center fade-in-up d1">ระบบจองห้องประชุม</h1>
+      <p class="muted text-center mt-1 mb-6 fade-in-up d1">เข้าสู่ระบบเพื่อดูตารางและจองห้อง</p>
+
+      <form id="login-form" class="stack fade-in-up d2" novalidate>
+        <div class="field">
+          <label for="email">อีเมล</label>
+          <input id="email" name="email" type="email" class="input" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="password">รหัสผ่าน</label>
+          <input id="password" name="password" type="password" class="input" autocomplete="current-password" required minlength="6" />
+        </div>
+        <div class="flex justify-end -mt-2">
+          <button type="button" id="forgot" class="btn btn-ghost btn-sm">ลืมรหัสผ่าน?</button>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">เข้าสู่ระบบ</button>
+      </form>
+
+      <div class="grid gap-2 mt-6 text-center text-sm fade-in-up d3">
+        <span class="muted">ยังไม่มีบัญชี?</span>
+        <div class="flex gap-2 justify-center flex-wrap">
+          <a class="btn btn-sm" href="/signup">สมัครบริษัทใหม่</a>
+          <a class="btn btn-sm" href="/join">มีโค้ดเชิญ</a>
+        </div>
+      </div>
+      <div id="theme" class="mt-6 justify-center fade-in-up d4"></div>
+    </section>
+  </main>
+  <script type="module" src="/js/pages/login.js"></script>
+</body>
+</html>

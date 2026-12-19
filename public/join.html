@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef4ff" />
+  <meta name="description" content="ระบบจองห้องประชุมออนไลน์สำหรับองค์กร" />
+  <title>เข้าร่วมบริษัท — ระบบจองห้องประชุม</title>
+  <script>(function(){try{var t=localStorage.getItem('mrb-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})();</script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
+  <link rel="stylesheet" href="/css/app.css" />
+  <script src="https://cdn.jsdelivr.net/npm/lucide@1.94.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div class="app-bg" aria-hidden="true"></div>
+  <main class="auth-wrap">
+    <section class="auth-card glass">
+      <div id="mascot" class="fade-in-up"></div>
+      <h1 class="h1 text-center fade-in-up d1">เข้าร่วมบริษัท</h1>
+      <p id="invite-info" class="muted text-center mt-1 mb-6 fade-in-up d1">กรอกโค้ดเชิญที่ได้รับจากผู้ดูแลระบบ</p>
+
+      <form id="join-form" class="stack fade-in-up d2" novalidate>
+        <div class="field">
+          <label for="code">โค้ดเชิญ</label>
+          <div class="flex gap-2">
+            <input id="code" name="code" class="input uppercase tracking-widest" required maxlength="20" autocomplete="off" />
+            <button type="button" id="check-code" class="btn">ตรวจโค้ด</button>
+          </div>
+        </div>
+
+        <div id="account" class="stack" hidden>
+          <div class="field">
+            <label for="displayName">ชื่อ-นามสกุล</label>
+            <input id="displayName" name="displayName" class="input" required maxlength="80" autocomplete="name" />
+          </div>
+          <div data-guest class="stack">
+            <div class="flex gap-2" role="tablist" aria-label="ประเภทบัญชี">
+              <button type="button" class="btn btn-sm btn-primary" data-mode="new" role="tab" aria-selected="true">สมัครใหม่</button>
+              <button type="button" class="btn btn-sm" data-mode="existing" role="tab" aria-selected="false">มีบัญชีแล้ว</button>
+            </div>
+            <div class="field">
+              <label for="email">อีเมล</label>
+              <input id="email" name="email" type="email" class="input" required autocomplete="email" />
+            </div>
+            <div class="field">
+              <label for="password">รหัสผ่าน</label>
+              <input id="password" name="password" type="password" class="input" required minlength="8" autocomplete="new-password" />
+              <span class="hint" data-new-only>อย่างน้อย 8 ตัวอักษร</span>
+            </div>
+          </div>
+          <p data-signed-in class="hint" hidden></p>
+          <button type="submit" class="btn btn-primary w-full">เข้าร่วมบริษัท</button>
+        </div>
+      </form>
+
+      <div class="grid gap-2 mt-6 text-center text-sm fade-in-up d3">
+        <a class="btn btn-sm btn-ghost" href="/signup">ต้องการสร้างบริษัทใหม่แทน</a>
+        <a class="btn btn-sm btn-ghost" href="/">กลับหน้าเข้าสู่ระบบ</a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/pages/join.js"></script>
+</body>
+</html>
