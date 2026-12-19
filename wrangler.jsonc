@@ -1,0 +1,34 @@
+{
+  // Cloudflare Worker: หน้าเว็บ (Static Assets) + API + D1 + Cron
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "meeting-space",
+  "main": "worker/src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    // Worker ทำงานเฉพาะ /api/* — ไฟล์หน้าเว็บเสิร์ฟตรงจาก CDN
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "meeting-space",
+      "database_id": "REPLACED_BY_SETUP",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // งานตั้งเวลา: เตือนก่อนประชุม, ปล่อยห้องเมื่อไม่ Check-in, หมดเวลาอนุมัติ, ปิดงาน
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "APP_URL": "https://meeting-space.jadsada017367696.workers.dev",
+    // ทดลอง: onboarding@resend.dev ส่งได้เฉพาะอีเมลเจ้าของบัญชี Resend — เปลี่ยนเป็นโดเมนบริษัทเมื่อยืนยันโดเมนแล้ว
+    "EMAIL_FROM": "ระบบจองห้องประชุม <onboarding@resend.dev>"
+  },
+  // Secret (ไม่อยู่ใน repo): npx wrangler secret put RESEND_API_KEY
+  "observability": { "enabled": true }
+}
