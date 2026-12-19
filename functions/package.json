@@ -21,5 +21,8 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "firebase": "^13.5.1",
     "pdfmake": "^0.2.23"
+  },
+  "overrides": {
+    "jose": "^5.10.0"
   }
 }
