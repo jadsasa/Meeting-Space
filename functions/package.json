@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "main": "index.js",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
     "serve": "firebase emulators:start --only functions,firestore,auth,storage",
@@ -17,6 +19,7 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
-    "firebase": "^13.5.1"
+    "firebase": "^13.5.1",
+    "pdfmake": "^0.2.23"
   }
 }

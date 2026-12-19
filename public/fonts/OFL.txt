@@ -1,0 +1,3 @@
+Sarabun and Prompt fonts are licensed under the SIL Open Font License, Version 1.1.
+Copyright (c) Cadson Demak (https://github.com/cadsondemak)
+Full license text: https://openfontlicense.org/open-font-license-official-text/
