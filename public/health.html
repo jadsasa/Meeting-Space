@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Health Check — ระบบจองห้องประชุม</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Prompt', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem 1rem; }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { font-weight: 600; font-size: 1.5rem; margin: 0 0 .25rem; }
+    p.sub { color: #94a3b8; margin: 0 0 1.5rem; }
+    table { width: 100%; border-collapse: collapse; background: rgba(255,255,255,.04); border-radius: 12px; overflow: hidden; }
+    th, td { text-align: left; padding: .75rem 1rem; border-bottom: 1px solid rgba(255,255,255,.08); vertical-align: top; }
+    th { color: #94a3b8; font-weight: 500; font-size: .875rem; }
+    .ok { color: #4ade80; } .fail { color: #f87171; } .wait { color: #facc15; } .skip { color: #94a3b8; }
+    code { font-size: .8rem; color: #cbd5e1; word-break: break-all; }
+    footer { margin-top: 1rem; color: #64748b; font-size: .8rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Health Check</h1>
+  <p class="sub">ตรวจการเชื่อมต่อ Vercel → Firebase (Auth, Firestore, Functions)</p>
+  <table>
+    <thead><tr><th>รายการ</th><th>ผล</th><th>รายละเอียด</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <footer id="build"></footer>
+</main>
+<script type="module">
+  const rows = document.getElementById('rows');
+  const row = (name) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${name}</td><td class="wait">กำลังตรวจ…</td><td><code></code></td>`;
+    rows.appendChild(tr);
+    return (status, detail) => {
+      const label = { ok: 'ผ่าน', fail: 'ไม่ผ่าน', skip: 'ข้าม' }[status];
+      tr.children[1].className = status; tr.children[1].textContent = label;
+      tr.children[2].firstElementChild.textContent = detail;
+    };
+  };
+
+  const setVercel = row('Vercel (หน้าเว็บโหลดได้)');
+  setVercel('ok', location.host);
+
+  const setConfig = row('firebaseConfig');
+  let fb;
+  try {
+    const cfg = await import('./js/firebase-config.js');
+    document.getElementById('build').textContent = `build ${cfg.buildInfo.commit} · ${cfg.buildInfo.env} · ${cfg.buildInfo.builtAt}`;
+    fb = await import('./js/firebase.js');
+    if (!fb.configReady) {
+      setConfig('fail', 'ยังไม่ได้ตั้ง Environment Variables บน Vercel: ' + cfg.missingConfigKeys.join(', '));
+    } else {
+      setConfig('ok', fb.useEmulator ? 'โหมด Emulator (localhost)' : `project: ${cfg.firebaseConfig.projectId}` + (cfg.appCheckSiteKey ? ' · App Check: เปิด' : ' · App Check: ยังไม่ตั้ง site key'));
+    }
+  } catch (e) {
+    setConfig('fail', 'โหลด firebase-config.js ไม่ได้: ' + e.message);
+  }
+
+  const setAuth = row('Firebase Auth');
+  const setDb = row('Firestore + Security Rules');
+  const setFn = row('Cloud Functions (healthCheck)');
+
+  if (!fb?.configReady) {
+    [setAuth, setDb, setFn].forEach((s) => s('skip', 'ต้องตั้งค่า firebaseConfig ก่อน'));
+  } else {
+    const { signInWithEmailAndPassword } = await import(`${fb.SDK}/firebase-auth.js`);
+    const { doc, getDoc } = await import(`${fb.SDK}/firebase-firestore.js`);
+
+    // Auth: ใช้บัญชีที่ไม่มีจริง — ถ้าได้ error "invalid-credential" แปลว่าติดต่อ Auth ได้และเปิด Email/Password แล้ว
+    try {
+      await signInWithEmailAndPassword(fb.auth, `healthcheck-${Date.now()}@invalid.example`, 'not-a-real-password');
+      setAuth('fail', 'ไม่คาดว่าจะล็อกอินได้');
+    } catch (e) {
+      if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(e.code)) setAuth('ok', 'ติดต่อได้ · Email/Password เปิดอยู่');
+      else setAuth('fail', `${e.code}: ${fb.thaiError(e)}`);
+    }
+
+    // Firestore: อ่านโดยไม่ล็อกอินต้องโดนปฏิเสธ = เชื่อมต่อได้และ Rules ทำงาน
+    try {
+      await getDoc(doc(fb.db, 'companies', '__healthcheck__'));
+      setDb('fail', 'อ่านได้โดยไม่ล็อกอิน — Security Rules ยังไม่ได้ deploy หรือเปิดกว้างเกินไป');
+    } catch (e) {
+      if (e.code === 'permission-denied') setDb('ok', 'ติดต่อได้ · Rules ปฏิเสธผู้ไม่ได้ล็อกอินถูกต้อง');
+      else setDb('fail', `${e.code}: ${e.message}`);
+    }
+
+    try {
+      const res = await fb.call('healthCheck');
+      setFn(res?.ok ? 'ok' : 'fail', `region ${res.region} · Firestore admin: ${res.firestore} · ${res.time}`);
+    } catch (e) {
+      setFn('fail', `${e.code || ''} ${e.thai || e.message}`);
+    }
+  }
+</script>
+</body>
+</html>
