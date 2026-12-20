@@ -12,7 +12,7 @@ export const I8 = {
   repeat: 'repeat', link: 'link', 'file-text': 'pdf', 'file-spreadsheet': 'microsoft-excel-2019', printer: 'print',
   'qr-code': 'qr-code', smartphone: 'iphone', 'user-plus': 'add-user-male', 'rotate-ccw': 'undo', 'map-pin': 'marker',
   clock: 'clock', 'circle-check': 'checked', 'circle-x': 'cancel', 'triangle-alert': 'error', info: 'info',
-  'log-out': 'export', menu: 'menu', mail: 'new-post', bell: 'alarm', 'video-call': 'video-call', tv: 'tv', tablet: 'ipad',
+  'log-out': 'export', menu: 'menu', mail: 'new-post', bell: 'alarm', 'video-call': 'video-call', tv: 'tv', tablet: 'ipad', palette: 'paint-palette',
 };
 export const i8url = (name) => `https://img.icons8.com/${ICONS8_STYLE}/100/${I8[name] || name}.png`;
 export const ICONS8_CREDIT = '<a class="i8-credit" href="https://icons8.com" target="_blank" rel="noopener">Icons by Icons8</a>';

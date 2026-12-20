@@ -3,7 +3,7 @@ import { esc, toast, withBusy, ROLE_TEXT } from '../ui.js';
 import { mascot, icon } from '../icons.js';
 import { openModal } from '../ui.js';
 import { installState, promptInstall } from '../pwa.js';
-import { THEMES, currentTheme, setTheme } from '../theme.js';
+import { open as openThemePanel } from '../theme-panel.js';
 import { fmtDateTime } from '../thai-date.js';
 
 export function render(el, ctx) {
@@ -48,10 +48,8 @@ export function render(el, ctx) {
     </div>
     <section class="glass card fade-in-up d1">
       <div class="card-header"><h2 class="h2">ธีมการแสดงผล</h2></div>
-      <div class="stack" id="themes">
-        ${THEMES.map((t) => `<button type="button" class="btn justify-start" data-theme-id="${t.id}" aria-pressed="${t.id === currentTheme()}">
-          <span class="swatch" style="--sw:${t.swatch};width:22px;height:22px"></span>${esc(t.name)}</button>`).join('')}
-      </div>
+      <p class="hint" style="margin-top:0">เลือกธีมสำเร็จรูป กำหนดสีเอง ปรับขนาดไอคอนและตัวอักษร — ตั้งค่าแยกตามเครื่องที่ใช้</p>
+      <button type="button" class="btn btn-primary w-full" id="open-theme">${icon('palette')}ปรับธีมและหน้าตา</button>
       <div class="mt-4 text-center" style="width:110px;margin-inline:auto">${mascot('happy')}</div>
       <div id="install" class="stack mt-4" hidden>
         <div class="label">ติดตั้งเป็นแอป</div>
@@ -61,16 +59,7 @@ export function render(el, ctx) {
     </section>
   </div>`;
 
-  const markThemes = () => el.querySelectorAll('[data-theme-id]').forEach((b) => {
-    const on = b.dataset.themeId === currentTheme();
-    b.setAttribute('aria-pressed', String(on));
-    b.classList.toggle('btn-primary', on);
-  });
-  markThemes();
-  el.querySelector('#themes').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-theme-id]');
-    if (b) { setTheme(b.dataset.themeId); markThemes(); }
-  });
+  el.querySelector('#open-theme').addEventListener('click', (e) => { e.stopPropagation(); openThemePanel(); });
 
   el.querySelector('#profile').addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -5,7 +5,8 @@ import { thaiError, call } from './api.js';
 import { poll } from './data.js';
 import { esc, initials, ROLE_TEXT, loader, toast } from './ui.js';
 import { icon, renderIcons, logo, lockArt, mascot } from './icons.js';
-import { renderThemePicker } from './theme.js';
+import { applyDesign, getDesign } from './theme.js';
+import { mountThemeFab } from './theme-panel.js';
 
 /**
  * เส้นทางทั้งหมดของแอป
@@ -43,7 +44,8 @@ document.getElementById('user-name').textContent = displayName;
 document.getElementById('user-role').textContent = ROLE_TEXT[ctx.role] || '';
 document.getElementById('avatar').textContent = initials(displayName).toUpperCase();
 document.getElementById('logout').addEventListener('click', logout);
-renderThemePicker(document.getElementById('theme-picker'));
+applyDesign(getDesign());
+mountThemeFab();
 
 const nav = document.getElementById('nav');
 let lastGroup = '';
