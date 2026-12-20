@@ -14,6 +14,7 @@ import { emailEnabled } from './notify.js';
 import { turnstileEnabled } from './turnstile.js';
 import { recordError } from './ops.js';
 import * as display from './api/display.js';
+import * as prefs from './api/prefs.js';
 
 /** ฟังก์ชันที่เรียกผ่าน POST /api/call/<ชื่อ> (ชื่อเดียวกับเวอร์ชัน Cloud Functions เดิม) */
 const CALLS = {
@@ -53,6 +54,9 @@ const CALLS = {
   listMyBookings: bookings.listMyBookings,
   listPending: bookings.listPending,
   countPending: bookings.countPending,
+  // หน้าตา (ธีม)
+  saveMyPrefs: prefs.saveMyPrefs,
+  setCompanyTheme: prefs.setCompanyTheme,
   // รายงาน / audit
   getReport: reports.getReport,
   listAudit: reports.listAudit,

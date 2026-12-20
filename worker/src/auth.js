@@ -58,15 +58,17 @@ async function createSession(db, accountId, userAgent) {
 const cookieFor = (req, token, days = SESSION_DAYS) => sessionCookie(token, days * 86_400, new URL(req.url).protocol === 'https:');
 
 /** อ่าน session จาก cookie → { account, member } (null ถ้าไม่ได้ล็อกอิน) */
+const parsePrefs = (s) => { try { const v = s ? JSON.parse(s) : null; return v && typeof v === 'object' ? v : null; } catch { return null; } };
+
 export async function loadContext(req, db) {
   const token = parseCookies(req.headers.get('Cookie') || '').sid;
   if (!token) return { account: null, member: null };
-  const row = await db.prepare(`SELECT a.id, a.email, a.display_name, a.disabled, s.expires_at
+  const row = await db.prepare(`SELECT a.id, a.email, a.display_name, a.disabled, a.ui_prefs, s.expires_at
       FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.id = ?`).bind(await sha256(token)).first();
   if (!row || row.disabled || row.expires_at < now()) return { account: null, member: null };
   const m = await db.prepare('SELECT * FROM members WHERE account_id = ?').bind(row.id).first();
   return {
-    account: { uid: row.id, email: row.email, name: row.display_name },
+    account: { uid: row.id, email: row.email, name: row.display_name, uiPrefs: parsePrefs(row.ui_prefs) },
     member: toMember(m),
     sessionToken: token,
   };

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#eef4ff" />
   <meta name="description" content="ระบบจองห้องประชุมออนไลน์สำหรับองค์กร" />
   <title>ตั้งรหัสผ่านใหม่ — ระบบจองห้องประชุม</title>
-  <script>(function(){var d=document.documentElement;try{var a=localStorage.getItem('mrb-auto'),k=matchMedia('(prefers-color-scheme: dark)').matches,v=localStorage.getItem(a&&k?'mrb-vars-dark':'mrb-vars'),t=localStorage.getItem('mrb-theme');if(v)d.setAttribute('style',v);var s=localStorage.getItem('mrb-style');if(s)d.dataset.style=s;if(!t||a)t=k?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='light'}})();</script>
+  <script>(function(){var d=document.documentElement;try{var L=localStorage,a=L.getItem('mrb-auto'),h=new Date().getHours(),k=a==='time'?(h>=18||h<6):matchMedia('(prefers-color-scheme: dark)').matches,v=L.getItem(a&&k?'mrb-vars-dark':'mrb-vars'),t=L.getItem('mrb-theme'),x=JSON.parse(L.getItem('mrb-attrs')||'{}'),n;if(v)d.setAttribute('style',v);for(n in x)d.setAttribute('data-'+n,x[n]);var b=x.bg==='upload'&&L.getItem('mrb-bgimg');if(b)d.style.setProperty('--bg-img','url("'+b+'")');if(!t||a)t=k?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='light'}})();</script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />

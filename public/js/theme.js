@@ -10,7 +10,9 @@ export const DESIGN_KEY = 'mrb-design';
 export const VARS_KEY = 'mrb-vars';
 export const VARS_DARK_KEY = 'mrb-vars-dark'; // ใช้กับธีม "ตามระบบ"
 export const AUTO_KEY = 'mrb-auto';
-export const STYLE_KEY = 'mrb-style';   // สไตล์การ์ด (สคริปต์ใน head ใช้ตั้ง data-style)
+export const ATTRS_KEY = 'mrb-attrs';   // data-* บน html (style/density/motion/contrast/bg) ให้สคริปต์ใน head ใส่ก่อนแสดงผล
+export const BGIMG_KEY = 'mrb-bgimg';   // รูปพื้นหลังที่อัปโหลด (เก็บเฉพาะเครื่องนี้)
+export const SRC_KEY = 'mrb-design-src'; // ที่มาของค่าปัจจุบัน: user (เลือกเอง) | default (ค่าเริ่มต้น/บริษัท)
 
 /** ธีมสำเร็จรูป: [id, ชื่อ, โหมด, สีหลัก, สีรอง, พื้นหลังโทน 1, 2, 3] */
 const RAW = [
@@ -47,10 +49,20 @@ export const STYLES = [
   ['brutal', 'Brutal', 'Brutal — ขอบหนา เงาแข็ง ไม่เบลอ'],
 ];
 
+export const DENSITIES = [['compact', 'กะทัดรัด'], ['normal', 'ปกติ'], ['comfy', 'สบายตา']];
+export const MOTIONS = [['auto', 'ตามเครื่อง'], ['reduce', 'ลดลง'], ['full', 'เต็มที่']];
+export const CONTRASTS = [['normal', 'ปกติ'], ['high', 'ตัดสีสูง']];
+export const AUTO_DARK = [['system', 'ตามเครื่อง'], ['time', 'ตามเวลา']];
+/** พื้นหลัง: [id, ชื่อ] */
+export const BACKGROUNDS = [['gradient', 'ไล่สี'], ['plain', 'เรียบ'], ['dots', 'จุด'], ['grid', 'ตาราง'], ['lines', 'เส้นเฉียง'], ['upload', 'รูปของฉัน']];
+export const DARK_FROM = 18; // ธีมอัตโนมัติแบบ "ตามเวลา": มืด 18:00–06:00
+export const DARK_UNTIL = 6;
+
 export const DEFAULT_DESIGN = {
   theme: 'auto',                       // id ธีม | 'auto' (ตามระบบ) | 'custom'
   custom: { mode: 'light', primary: '#2563eb', accent: '#db2777' },
   icon: 'm', font: 'm', radius: 'm', style: 'glass',
+  density: 'normal', motion: 'auto', contrast: 'normal', bg: 'gradient', autoDark: 'system',
 };
 
 // ---------- เครื่องมือสี ----------
@@ -137,19 +149,41 @@ export function buildPalette({ mode, primary, accent, bg1, bg2, bg3 }) {
 function store(key, value) {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* โหมดส่วนตัวบางเบราว์เซอร์ */ }
 }
+let companyDefault = null;
+/** ค่าเริ่มต้น = ค่าของระบบ + ค่าเริ่มต้นของบริษัท (ถ้า Admin ตั้งไว้) */
+export function baseDesign() {
+  const c = companyDefault || {};
+  return { ...DEFAULT_DESIGN, ...c, custom: { ...DEFAULT_DESIGN.custom, ...(c.custom || {}) } };
+}
+export function setCompanyDefault(design) { companyDefault = design && typeof design === 'object' ? design : null; }
+export const getCompanyDefault = () => companyDefault;
+
 export function getDesign() {
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(DESIGN_KEY) || '{}') || {}; } catch { /* ignore */ }
-  // ย้ายค่าจากระบบเดิม (เก็บแค่ชื่อธีม)
-  if (!saved.theme) { try { const old = localStorage.getItem(STORAGE_KEY); if (old && byId(old)) saved.theme = old; } catch { /* ignore */ } }
-  return { ...DEFAULT_DESIGN, ...saved, custom: { ...DEFAULT_DESIGN.custom, ...(saved.custom || {}) } };
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(DESIGN_KEY) || 'null'); } catch { /* ignore */ }
+  let src = null;
+  try { src = localStorage.getItem(SRC_KEY); } catch { /* ignore */ }
+  const base = baseDesign();
+  if (!saved || typeof saved !== 'object' || src === 'default') {
+    // ยังไม่เคยเลือกเอง: ย้ายค่าจากระบบเดิม (เก็บแค่ชื่อธีม) หรือใช้ค่าเริ่มต้น
+    if (!saved || typeof saved !== 'object') { try { const old = localStorage.getItem(STORAGE_KEY); if (old && byId(old)) return { ...base, theme: old }; } catch { /* ignore */ } }
+    return base;
+  }
+  return { ...base, ...saved, custom: { ...base.custom, ...(saved.custom || {}) } };
+}
+/** ผู้ใช้เลือกค่าเองแล้วหรือยัง (ถ้ายัง ค่าเริ่มต้นของบริษัทจะมีผล) */
+export function isUserChosen() {
+  try { return localStorage.getItem(SRC_KEY) !== 'default' && !!localStorage.getItem(DESIGN_KEY); } catch { return false; }
 }
 
 const prefersDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+const darkByTime = (d = new Date()) => { const h = d.getHours(); return h >= DARK_FROM || h < DARK_UNTIL; };
+/** ธีมอัตโนมัติ: ตอนนี้ควรเป็นโหมดมืดไหม */
+export const autoIsDark = (design) => (design.autoDark === 'time' ? darkByTime() : prefersDark());
 /** สีตั้งต้นของธีมที่เลือก (ธีม auto เลือกตามโหมดของเครื่อง) */
 function seedFor(design, mode = null) {
   if (design.theme === 'custom') return { ...design.custom };
-  if (design.theme === 'auto') return byId((mode || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light');
+  if (design.theme === 'auto') return byId((mode || (autoIsDark(design) ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light');
   return byId(design.theme) || byId('light');
 }
 
@@ -161,25 +195,73 @@ function sizeVars(design) {
 }
 const cssText = (vars) => Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
 
-/** ใช้ค่าที่เลือกกับหน้าเว็บ แล้วบันทึก */
-export function applyDesign(design = getDesign(), { save = true } = {}) {
+/** ตัดสีสูง: ตัวอักษรรองเข้มเท่าตัวหลัก พื้นการ์ดทึบ เส้นขอบชัด */
+function highContrast(vars) {
+  const dark = vars['color-scheme'] === 'dark';
+  const text = dark ? '#ffffff' : '#000000';
+  return {
+    ...vars,
+    '--text': text,
+    '--text-muted': dark ? '#e5e7eb' : '#1f2937',
+    '--glass-bg': vars['--surface-solid'],
+    '--glass-bg-strong': vars['--surface-solid'],
+    '--glass-border': dark ? 'rgba(255, 255, 255, 0.75)' : 'rgba(0, 0, 0, 0.7)',
+    '--divider': dark ? 'rgba(255, 255, 255, 0.45)' : 'rgba(0, 0, 0, 0.35)',
+    '--primary': ensureContrast(vars['--primary'], vars['--surface-solid'], 4.5, dark ? '#ffffff' : '#000000'),
+  };
+}
+const pick = (list, v, fb) => (list.some((x) => x[0] === v) ? v : fb);
+function paletteFor(seed, design) {
+  const v = { ...buildPalette(seed), ...sizeVars(design) };
+  return design.contrast === 'high' ? highContrast(v) : v;
+}
+/** ค่า data-* บน html ที่ CSS ใช้เลือกหน้าตา */
+function attrsFor(design) {
+  return {
+    style: pick(STYLES, design.style, 'glass'),
+    density: pick(DENSITIES, design.density, 'normal'),
+    motion: pick(MOTIONS, design.motion, 'auto'),
+    contrast: pick(CONTRASTS, design.contrast, 'normal'),
+    bg: pick(BACKGROUNDS, design.bg, 'gradient'),
+  };
+}
+export function getBgImage() { try { return localStorage.getItem(BGIMG_KEY) || ''; } catch { return ''; } }
+function applyBgImage(root, attrs) {
+  const img = attrs.bg === 'upload' ? getBgImage() : '';
+  if (img) root.style.setProperty('--bg-img', `url("${img}")`); else root.style.removeProperty('--bg-img');
+}
+/** เก็บรูปพื้นหลัง (data URL ที่ย่อแล้ว) — คืน false ถ้าพื้นที่เก็บในเครื่องไม่พอ */
+export function setBgImage(dataUrl) {
+  try { localStorage.setItem(BGIMG_KEY, dataUrl); return true; } catch { return false; }
+}
+export function clearBgImage() { store(BGIMG_KEY, null); }
+
+/**
+ * ใช้ค่าที่เลือกกับหน้าเว็บ แล้วบันทึก
+ * @param {object} opts save=false: แค่แสดง (เช่นดูตัวอย่างตอนชี้เมาส์) · source: 'user' | 'default'
+ */
+export function applyDesign(design = getDesign(), { save = true, source = 'user' } = {}) {
   const seed = seedFor(design);
-  const vars = { ...buildPalette(seed), ...sizeVars(design) };
+  const vars = paletteFor(seed, design);
+  const attrs = attrsFor(design);
   const root = document.documentElement;
   root.setAttribute('style', cssText(vars));
   root.dataset.theme = seed.mode;          // light | dark (Turnstile/ส่วนอื่นอ่านค่านี้)
   root.dataset.palette = design.theme;
-  const style = STYLES.some((x) => x[0] === design.style) ? design.style : 'glass';
-  root.dataset.style = style;
+  for (const [k, v] of Object.entries(attrs)) root.setAttribute(`data-${k}`, v);
+  applyBgImage(root, attrs);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = vars['--bg-base'];
   if (save) {
+    const auto = design.theme === 'auto';
     store(DESIGN_KEY, JSON.stringify(design));
+    store(SRC_KEY, source);
     store(STORAGE_KEY, seed.mode);
-    store(VARS_KEY, cssText(design.theme === 'auto' ? { ...buildPalette(byId('light')), ...sizeVars(design) } : vars));
-    store(VARS_DARK_KEY, design.theme === 'auto' ? cssText({ ...buildPalette(byId('dark')), ...sizeVars(design) }) : null);
-    store(AUTO_KEY, design.theme === 'auto' ? '1' : null);
-    store(STYLE_KEY, style);
+    store(VARS_KEY, cssText(auto ? paletteFor(byId('light'), design) : vars));
+    store(VARS_DARK_KEY, auto ? cssText(paletteFor(byId('dark'), design)) : null);
+    store(AUTO_KEY, auto ? (design.autoDark === 'time' ? 'time' : '1') : null);
+    store(ATTRS_KEY, JSON.stringify(attrs));
+    store('mrb-style', null); // คีย์ของเวอร์ชันก่อน
   }
   document.dispatchEvent(new CustomEvent('themechange', { detail: design }));
   return vars;
@@ -195,13 +277,24 @@ export function updateDesign(patch) {
   const d = getDesign();
   return applyDesign({ ...d, ...patch, custom: { ...d.custom, ...(patch.custom || {}) } });
 }
-export const resetDesign = () => applyDesign({ ...DEFAULT_DESIGN, custom: { ...DEFAULT_DESIGN.custom } });
+/** กลับไปใช้ค่าเริ่มต้น (ของบริษัท ถ้ามี) */
+export const resetDesign = () => applyDesign(baseDesign(), { source: 'default' });
 
 // ธีม "ตามระบบ": สลับเองเมื่อเครื่องเปลี่ยนโหมดสว่าง/มืด
 if (typeof matchMedia === 'function') {
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
-    if (getDesign().theme === 'auto') applyDesign(getDesign(), { save: false });
+    const d = getDesign();
+    if (d.theme === 'auto' && d.autoDark !== 'time') applyDesign(d, { save: false });
   });
+}
+// ธีมอัตโนมัติแบบตามเวลา: ตรวจทุกนาที เปลี่ยนเมื่อถึง 18:00 / 06:00
+if (typeof window !== 'undefined' && typeof setInterval === 'function') {
+  setInterval(() => {
+    const d = getDesign();
+    if (d.theme !== 'auto' || d.autoDark !== 'time') return;
+    const want = autoIsDark(d) ? 'dark' : 'light';
+    if (document.documentElement.dataset.theme !== want) applyDesign(d, { save: false });
+  }, 60_000);
 }
 // ซิงก์ข้ามแท็บ
 if (typeof window !== 'undefined') {

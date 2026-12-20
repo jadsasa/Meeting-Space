@@ -5,8 +5,8 @@ import { thaiError, call } from './api.js';
 import { poll } from './data.js';
 import { esc, initials, ROLE_TEXT, loader, toast } from './ui.js';
 import { icon, renderIcons, logo, lockArt, mascot } from './icons.js';
-import { applyDesign, getDesign } from './theme.js';
-import { mountThemeFab } from './theme-panel.js';
+import { applyDesign, getDesign, baseDesign, setCompanyDefault, isUserChosen, getBgImage } from './theme.js';
+import { mountThemeFab, setPanelContext } from './theme-panel.js';
 
 /**
  * เส้นทางทั้งหมดของแอป
@@ -44,8 +44,51 @@ document.getElementById('user-name').textContent = displayName;
 document.getElementById('user-role').textContent = ROLE_TEXT[ctx.role] || '';
 document.getElementById('avatar').textContent = initials(displayName).toUpperCase();
 document.getElementById('logout').addEventListener('click', logout);
-applyDesign(getDesign());
+setupDesign();
 mountThemeFab();
+
+/**
+ * หน้าตา: ค่าในบัญชี > ค่าที่เลือกไว้ในเครื่องนี้ (ของผู้ใช้คนเดียวกัน) > ค่าเริ่มต้นของบริษัท > ค่าของระบบ
+ * เปลี่ยนในแผงธีมแล้วบันทึกในบัญชี จึงตามไปทุกเครื่อง
+ */
+function setupDesign() {
+  const OWNER_KEY = 'mrb-design-uid';
+  let owner = null;
+  try { owner = localStorage.getItem(OWNER_KEY); } catch { /* ignore */ }
+  const remember = () => { try { localStorage.setItem(OWNER_KEY, ctx.user.uid); } catch { /* ignore */ } };
+  const savePrefs = (d) => call('saveMyPrefs', { prefs: d });
+  setCompanyDefault(ctx.company.themeDefault || null);
+  const server = ctx.user.uiPrefs;
+  const sameUser = !owner || owner === ctx.user.uid;
+  if (server) {
+    const base = baseDesign();
+    const d = { ...base, ...server, custom: { ...base.custom, ...(server.custom || {}) } };
+    if (d.bg === 'upload' && !getBgImage()) d.bg = 'gradient'; // รูปพื้นหลังเก็บเฉพาะเครื่องที่อัปโหลด
+    applyDesign(d, { source: 'user' });
+  } else if (sameUser && isUserChosen()) {
+    applyDesign(getDesign());
+    savePrefs(getDesign()).catch(() => {}); // ค่าที่เคยเลือกในเครื่องนี้ ย้ายขึ้นบัญชี
+  } else {
+    applyDesign(baseDesign(), { source: 'default' });
+  }
+  remember();
+  setPanelContext({
+    isAdmin: ctx.isAdmin,
+    toast,
+    onChange: (d) => savePrefs(d),
+    saveCompany: async (d) => {
+      try { await call('setCompanyTheme', { theme: d }); } catch (err) { throw new Error(thaiError(err)); }
+      ctx.company.themeDefault = d;
+      setCompanyDefault(d);
+      if (!isUserChosen()) applyDesign(baseDesign(), { source: 'default' });
+    },
+  });
+  // Admin เปลี่ยนค่าเริ่มต้นของบริษัท: ผู้ใช้ที่ยังไม่ได้เลือกเองเห็นผลในรอบตรวจถัดไป
+  document.addEventListener('settingschange', () => {
+    setCompanyDefault(ctx.company.themeDefault || null);
+    if (!isUserChosen()) applyDesign(baseDesign(), { save: false });
+  });
+}
 
 const nav = document.getElementById('nav');
 let lastGroup = '';

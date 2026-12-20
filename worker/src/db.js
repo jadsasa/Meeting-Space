@@ -70,6 +70,7 @@ export async function getCompany(db, companyId) {
   return {
     id: c.id, name: c.name, ownerId: c.owner_id, ownerEmail: c.owner_email, plan: c.plan, status: c.status,
     createdAt: c.created_at, settings: { ...DEFAULT_SETTINGS, ...parseJson(c.settings, {}) },
+    themeDefault: parseJson(c.theme_default, null),
   };
 }
 

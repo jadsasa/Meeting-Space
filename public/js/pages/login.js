@@ -11,7 +11,7 @@ const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next :
 
 document.getElementById('mascot').innerHTML = mascot('happy', 'mascot');
 document.getElementById('auth-art').innerHTML = `${meetingScene()}<div class="tagline">จองห้องง่าย ไม่ชนกัน</div><p class="muted" style="margin:.3rem 0 0">ดูตารางว่าง · จองล่วงหน้า · Check-in ด้วย QR</p>`;
-applyDesign(getDesign());
+applyDesign(getDesign(), { save: false }); // แค่แสดง ไม่นับเป็นการเลือกเอง (ให้ค่าของบริษัทมีผลหลังล็อกอิน)
 mountThemeFab();
 renderIcons();
 

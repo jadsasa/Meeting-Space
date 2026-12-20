@@ -31,7 +31,7 @@ export async function requireSession() {
 
   const { company, member, account } = me;
   const session = {
-    user: { uid: account.uid, email: account.email, displayName: account.name },
+    user: { uid: account.uid, email: account.email, displayName: account.name, uiPrefs: account.uiPrefs || null },
     companyId: member.companyId,
     role: member.role,
     isAdmin: member.role === 'admin' || member.role === 'company',
