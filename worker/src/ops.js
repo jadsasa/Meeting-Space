@@ -29,13 +29,14 @@ export async function sendErrorAlert(env, t = Date.now()) {
   if (!env.ALERT_EMAIL || !emailEnabled(env)) return 0;
   const last = await getState(db, 'alert:last');
   if (last && t - last.updated_at < HOUR) return 0;
-  // ข้อผิดพลาดทั้งหมดหลังการแจ้งครั้งก่อน (ย้อนไม่เกิน 24 ชั่วโมง)
-  const since = Math.max(last?.updated_at ?? t - HOUR, t - 24 * HOUR);
-  const { results } = await db.prepare('SELECT source, message FROM error_events WHERE at > ? ORDER BY at DESC LIMIT 200').bind(since).all();
+  // ข้อผิดพลาดที่ยังไม่เคยแจ้ง (นับจาก id ล่าสุดที่แจ้งไปแล้ว) ย้อนไม่เกิน 24 ชั่วโมง
+  const lastId = Number(last?.value) || 0;
+  const { results } = await db.prepare('SELECT id, source, message FROM error_events WHERE id > ? AND at > ? ORDER BY id DESC LIMIT 200')
+    .bind(lastId, t - 24 * HOUR).all();
   if (!results.length) return 0;
   const samples = [...new Set(results.map((r) => `• ${r.source}: ${r.message}`))].slice(0, 8);
   const msg = alertEmail({ appUrl: (env.APP_URL || '').replace(/\/$/, ''), count: results.length, samples });
-  await setStateStmt(db, 'alert:last', results.length, t).run();
+  await setStateStmt(db, 'alert:last', results[0].id, t).run();
   await sendEmail(env, { to: String(env.ALERT_EMAIL).split(',').map((s) => s.trim()), ...msg });
   return results.length;
 }
