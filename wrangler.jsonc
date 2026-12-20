@@ -29,7 +29,7 @@
   "vars": {
     "APP_URL": "https://meeting-space.jadsada017367696.workers.dev",
     // ทดลอง: onboarding@resend.dev ส่งได้เฉพาะอีเมลเจ้าของบัญชี Resend — เปลี่ยนเป็นโดเมนบริษัทเมื่อยืนยันโดเมนแล้ว
-    "EMAIL_FROM": "ระบบจองห้องประชุม <onboarding@resend.dev>",
+    "EMAIL_FROM": "ระบบจองห้องประชุม <booking@jjandm.com>",
     // Cloudflare Turnstile (กันบอท) — site key เป็นค่าสาธารณะ ใช้งานจริงเมื่อตั้ง secret TURNSTILE_SECRET_KEY แล้ว
     "TURNSTILE_SITE_KEY": "0x4AAAAAAG3rIPWKrHkYBJl4"
   },
