@@ -187,8 +187,18 @@ export async function render(el, ctx) {
     filterSel.innerHTML = `<option value="">ทุกห้อง</option>${rooms.filter((r) => r.active !== false).map((r) => `<option value="${esc(r.id)}" ${r.id === roomFilter ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}`;
   };
 
+  // ลิงก์ "จองห้องนี้" จาก QR บนหน้าจอหน้าห้อง: #/calendar?room=<id>&quick=1 → เปิดฟอร์มจองห้องนั้นทันที
+  let quickPending = ctx.params.get('quick') === '1';
+  let roomsReady = false;
+  const openQuick = () => {
+    if (!quickPending || !rooms.length) return;
+    quickPending = false;
+    history.replaceState(null, '', roomFilter ? `#/calendar?room=${roomFilter}` : '#/calendar');
+    setTimeout(() => openBookingForm(ctx, { rooms, equipment, users, preset: { roomId: roomFilter || undefined } }), 500);
+  };
+
   const unsubs = [
-    watchRooms(ctx.companyId, (rows) => { rooms = rows; drawFilter(); drawNow(); }),
+    watchRooms(ctx.companyId, (rows) => { rooms = rows; roomsReady = true; drawFilter(); drawNow(); openQuick(); }),
     watchEquipment(ctx.companyId, (rows) => { equipment = rows; }),
     watchUsers(ctx.companyId, (rows) => { users = rows; }),
   ];
@@ -206,7 +216,10 @@ export async function render(el, ctx) {
     subscribe();
     el.querySelector('#calendar').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  el.querySelector('#new-booking').addEventListener('click', () => openBookingForm(ctx, { rooms, equipment, users, preset: { roomId: roomFilter || undefined } }));
+  el.querySelector('#new-booking').addEventListener('click', () => {
+    if (!roomsReady) return toast('กำลังโหลดข้อมูลห้อง กรุณารอสักครู่แล้วกดอีกครั้ง', 'info', 2500);
+    openBookingForm(ctx, { rooms, equipment, users, preset: { roomId: roomFilter || undefined } });
+  });
 
   const tick = setInterval(drawNow, 60_000);
   return () => {

@@ -27,6 +27,7 @@ export const toRoom = (r) => r && ({
   id: r.id, name: r.name, capacity: r.capacity, location: r.location, description: r.description,
   equipmentIds: parseJson(r.equipment_ids, []), requiresApproval: !!r.requires_approval, color: r.color,
   imageUrl: r.image_url, sortOrder: r.sort_order, active: !!r.active, createdAt: r.created_at, updatedAt: r.updated_at,
+  hasDisplay: Boolean(r.display_token_hash), displayCreatedAt: r.display_created_at || null,
 });
 
 export const toEquipment = (r) => r && ({
@@ -48,7 +49,7 @@ export const toBooking = (r) => r && ({
   id: r.id, roomId: r.room_id, roomName: r.room_name, roomColor: r.room_color,
   userId: r.user_id, userName: r.user_name, userEmail: r.user_email,
   title: r.title, attendees: parseJson(r.attendees, []), attendeeCount: r.attendee_count,
-  equipmentIds: parseJson(r.equipment_ids, []), equipmentNames: parseJson(r.equipment_names, []), note: r.note,
+  equipmentIds: parseJson(r.equipment_ids, []), equipmentNames: parseJson(r.equipment_names, []), note: r.note, meetingUrl: r.meeting_url || '',
   start: r.start, end: r.end, durationMinutes: r.duration_minutes, dateKey: r.date_key, startHour: r.start_hour, weekday: r.weekday,
   status: r.status, requiresApproval: !!r.requires_approval,
   recurrenceId: r.recurrence_id, recurrenceRule: parseJson(r.recurrence_rule, null),

@@ -1,4 +1,5 @@
 import { call } from '../api.js';
+import { fmtDateTime } from '../thai-date.js';
 import { watchRooms, watchEquipment } from '../data.js';
 import { esc, toast, openModal, withBusy, confirmDialog, emptyState, copyText } from '../ui.js';
 import { icon, renderIcons, roomArt } from '../icons.js';
@@ -47,6 +48,7 @@ export function render(el, ctx) {
           <div class="row" style="margin-top:.3rem">
             <button class="btn btn-sm" data-edit="${r.id}">${icon('pencil')}แก้ไข</button>
             <button class="btn btn-sm" data-qr="${r.id}" title="QR Code สำหรับ Check-in หน้าห้อง">${icon('qr-code')}QR</button>
+            <button class="btn btn-sm" data-display="${r.id}" title="หน้าจอสถานะสำหรับแท็บเล็ตหน้าห้อง">${icon('tablet')}หน้าจอ${r.hasDisplay ? ' ●' : ''}</button>
             <button class="btn btn-sm btn-ghost" data-toggle="${r.id}">${r.active === false ? `${icon('rotate-ccw')}เปิดใช้งาน` : `${icon('ban')}ปิดใช้งาน`}</button>
           </div>
         </div>
@@ -65,6 +67,8 @@ export function render(el, ctx) {
     const edit = e.target.closest('[data-edit]');
     const toggle = e.target.closest('[data-toggle]');
     const qr = e.target.closest('[data-qr]');
+    const disp = e.target.closest('[data-display]');
+    if (disp) openDisplay(rooms.find((r) => r.id === disp.dataset.display));
     if (edit) openRoomForm(rooms.find((r) => r.id === edit.dataset.edit));
     if (qr) openQr(rooms.find((r) => r.id === qr.dataset.qr));
     if (toggle) {
@@ -132,6 +136,67 @@ export function render(el, ctx) {
         } catch (err) {
           toast(err.thai || 'บันทึกไม่สำเร็จ', 'error');
         }
+      });
+    });
+  }
+
+  /** หน้าจอสถานะหน้าห้อง: สร้าง/ยกเลิกลิงก์สำหรับแท็บเล็ต (ลิงก์แสดงครั้งเดียวตอนสร้าง) */
+  function openDisplay(room) {
+    const { el: m } = openModal({
+      title: `หน้าจอหน้าห้อง: ${room.name}`,
+      body: `<div class="stack">
+        <p style="margin:0">เปิดลิงก์นี้บนแท็บเล็ตที่ติดหน้าห้อง จะแสดงสถานะว่าง/ไม่ว่าง การประชุมวันนี้ และ QR สำหรับ Check-in และจองห้อง
+          <strong>ไม่ต้องล็อกอิน</strong> และเห็นได้เฉพาะตารางของห้องนี้</p>
+        <ul class="hint" style="margin:0;padding-left:1.2rem;list-style:disc;line-height:1.8">
+          <li>ระบบแสดงลิงก์ให้ <strong>ครั้งเดียว</strong> ตอนสร้าง — ถ้าทำหาย ให้สร้างใหม่ (ลิงก์เก่าจะใช้ไม่ได้ทันที)</li>
+          <li>หน้าจอแสดงหัวข้อการประชุมและชื่อผู้จอง แต่ไม่แสดงอีเมล รายชื่อผู้เข้าร่วม หมายเหตุ หรือลิงก์ประชุมออนไลน์</li>
+          <li>แนะนำ: เปิดเต็มจอ ปิดล็อกหน้าจออัตโนมัติ และเสียบชาร์จไว้</li>
+        </ul>
+        <p class="hint" style="margin:0">${room.hasDisplay ? `● มีลิงก์หน้าจอใช้งานอยู่ (สร้างเมื่อ ${esc(fmtDateTime(room.displayCreatedAt))})` : 'ยังไม่มีลิงก์หน้าจอ'}</p>
+        <div id="disp-out"></div>
+      </div>`,
+      footer: `<button class="btn" data-close>ปิด</button>
+        ${room.hasDisplay ? `<button class="btn btn-danger" data-revoke>${icon('ban')}ยกเลิกลิงก์</button>` : ''}
+        <button class="btn btn-primary" data-create>${icon('tablet')}${room.hasDisplay ? 'สร้างลิงก์ใหม่' : 'สร้างลิงก์หน้าจอ'}</button>`,
+    });
+    renderIcons(m);
+    m.querySelector('[data-create]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (room.hasDisplay && !(await confirmDialog({ title: 'สร้างลิงก์ใหม่?', message: 'แท็บเล็ตที่ใช้ลิงก์เดิมจะเปิดไม่ได้ ต้องเปิดลิงก์ใหม่แทน', confirmText: 'สร้างใหม่' }))) return;
+      await withBusy(btn, async () => {
+        try {
+          const res = await call('createRoomDisplay', { roomId: room.id });
+          room.hasDisplay = true;
+          const { default: qrcode } = await import('../vendor/qrcode.mjs');
+          const q = qrcode(0, 'M');
+          q.addData(res.url);
+          q.make();
+          const out = m.querySelector('#disp-out');
+          out.innerHTML = `<div class="glass card stack" style="align-items:center;text-align:center">
+            <strong>ลิงก์หน้าจอพร้อมใช้งาน</strong>
+            <div style="width:200px;background:#fff;padding:.4rem;border-radius:12px">${q.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
+            <span class="hint">สแกน QR นี้ด้วยกล้องของแท็บเล็ต หรือคัดลอกลิงก์ไปเปิด</span>
+            <div class="row" style="flex-wrap:nowrap;width:100%"><input class="input" readonly value="${esc(res.url)}" aria-label="ลิงก์หน้าจอ">
+              <button type="button" class="btn" data-copy-disp>${icon('copy')}คัดลอก</button></div>
+            <a class="btn btn-sm" href="${esc(res.url)}" target="_blank" rel="noopener">${icon('link')}เปิดดูตัวอย่าง</a>
+          </div>`;
+          renderIcons(out);
+          out.querySelector('[data-copy-disp]').addEventListener('click', () => copyText(res.url));
+          btn.hidden = true;
+          m.querySelector('[data-revoke]')?.remove();
+          toast('สร้างลิงก์หน้าจอแล้ว', 'success');
+        } catch (err) { toast(err.thai, 'error'); }
+      });
+    });
+    m.querySelector('[data-revoke]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (!(await confirmDialog({ title: 'ยกเลิกลิงก์หน้าจอ?', message: 'แท็บเล็ตที่เปิดลิงก์นี้อยู่จะขึ้นว่าลิงก์ใช้ไม่ได้', confirmText: 'ยกเลิกลิงก์', danger: true }))) return;
+      await withBusy(btn, async () => {
+        try {
+          await call('revokeRoomDisplay', { roomId: room.id });
+          toast('ยกเลิกลิงก์หน้าจอแล้ว', 'success');
+          m.querySelector('[data-close]').click();
+        } catch (err) { toast(err.thai, 'error'); }
       });
     });
   }

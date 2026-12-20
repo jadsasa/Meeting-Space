@@ -52,6 +52,7 @@ export function buildIcs(bookings, opts = {}) {
       b.userName && `ผู้จอง: ${b.userName}`,
       b.attendees?.length && `ผู้เข้าร่วม: ${b.attendees.map((a) => a.name).join(', ')}`,
       b.equipmentNames?.length && `อุปกรณ์: ${b.equipmentNames.join(', ')}`,
+      b.meetingUrl && `ประชุมออนไลน์: ${b.meetingUrl}`,
       b.note && `หมายเหตุ: ${b.note}`,
       opts.appUrl && `จัดการการจอง: ${opts.appUrl}/app#/my-bookings`,
     ].filter(Boolean).join('\n');
@@ -63,7 +64,8 @@ export function buildIcs(bookings, opts = {}) {
       `DTSTART:${utc(b.start)}`,
       `DTEND:${utc(b.end)}`,
       `SUMMARY:${text(b.title)}`,
-      `LOCATION:${text(b.roomName)}`,
+      `LOCATION:${text(b.meetingUrl ? `${b.roomName} / ${b.meetingUrl}` : b.roomName)}`,
+      ...(b.meetingUrl ? [`URL:${b.meetingUrl}`] : []),
       `DESCRIPTION:${text(desc)}`,
       `STATUS:${opts.cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
     );

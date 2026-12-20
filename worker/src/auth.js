@@ -11,7 +11,7 @@ import { sendEmail, passwordResetEmail } from './notify.js';
 const enc = new TextEncoder();
 const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const randomToken = (n = 32) => b64(crypto.getRandomValues(new Uint8Array(n))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const randomToken = (n = 32) => b64(crypto.getRandomValues(new Uint8Array(n))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 export async function sha256(text) {
   return b64(await crypto.subtle.digest('SHA-256', enc.encode(text)));

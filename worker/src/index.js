@@ -13,6 +13,7 @@ import { runHousekeeping } from './cron.js';
 import { emailEnabled } from './notify.js';
 import { turnstileEnabled } from './turnstile.js';
 import { recordError } from './ops.js';
+import * as display from './api/display.js';
 
 /** ฟังก์ชันที่เรียกผ่าน POST /api/call/<ชื่อ> (ชื่อเดียวกับเวอร์ชัน Cloud Functions เดิม) */
 const CALLS = {
@@ -45,6 +46,8 @@ const CALLS = {
   cancelBooking: bookings.cancelBooking,
   checkInBooking: bookings.checkInBooking,
   getRoomStatus: bookings.getRoomStatus,
+  createRoomDisplay: display.createRoomDisplay,
+  revokeRoomDisplay: display.revokeRoomDisplay,
   approveBooking: bookings.approveBooking,
   listBookings: bookings.listBookings,
   listMyBookings: bookings.listMyBookings,
@@ -98,6 +101,9 @@ async function handleApi(req, env, execCtx, url) {
   // ป้องกัน CSRF: ต้องมี header ที่ตั้งได้เฉพาะจาก JavaScript ของเว็บเราเอง (ไม่เปิด CORS)
   if (req.headers.get('X-Requested-With') !== 'fetch') fail('permission-denied', 'คำขอไม่ถูกต้อง');
   const body = await readJson(req);
+
+  // หน้าจอสถานะหน้าห้อง: ใช้โทเคนของห้อง ไม่ใช้ session
+  if (path === 'display') return json({ result: await display.displayStatus(env, body, url.origin) });
 
   if (path.startsWith('auth/')) {
     const fn = AUTH_ROUTES[path.slice(5)];

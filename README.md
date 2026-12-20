@@ -89,6 +89,8 @@ Workers & Pages → `meeting-space` → Settings → Variables and Secrets → A
 - **สำรองข้อมูล** — เจ้าของบริษัทดาวน์โหลด JSON ได้ทุกเมื่อ, ระบบส่งไฟล์สำรองทางอีเมลทุกสัปดาห์ (ตี 1–ตี 5), และ D1 Time Travel กู้ย้อนหลังได้ประมาณ 7 วัน:
   `npx wrangler d1 time-travel restore meeting-space --timestamp=<ISO เวลา>`
 - **แจ้งเตือนเมื่อระบบผิดพลาด** — error 5xx ถูกบันทึกใน `error_events` และส่งสรุปไปที่ `ALERT_EMAIL` ไม่เกินชั่วโมงละครั้ง; `/api/health` ตอบ 503 เมื่อฐานข้อมูลใช้ไม่ได้ (ใช้กับ UptimeRobot ได้)
+- **ลิงก์ประชุมออนไลน์** — คอลัมน์ `bookings.meeting_url` (https เท่านั้น) แสดงในรายละเอียด อีเมล และ .ics
+- **หน้าจอสถานะหน้าห้อง** — `/display#<token>` อ่านอย่างเดียว ไม่ต้องล็อกอิน; เก็บเฉพาะ SHA-256 ของโทเคนใน `rooms.display_token_hash`; API `POST /api/display`
 - **PDPA** — หน้า `/privacy`, ผู้ใช้ลบบัญชีตัวเองได้ในหน้าโปรไฟล์ (เจ้าของบริษัท = ลบบริษัททั้งหมด)
 
 ### Deploy อัตโนมัติจาก GitHub (Workers Builds)

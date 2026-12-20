@@ -50,7 +50,19 @@ function parseInput(data, { partial = false } = {}) {
   if (!partial || data.attendees !== undefined) out.attendees = parseAttendees(data.attendees);
   if (!partial || data.equipmentIds !== undefined) out.equipmentIds = idList(data.equipmentIds, 'อุปกรณ์');
   if (!partial || data.note !== undefined) out.note = str(data.note, 'หมายเหตุ', { max: 1000 });
+  if (!partial || data.meetingUrl !== undefined) out.meetingUrl = meetingUrlField(data.meetingUrl);
   return out;
+}
+
+/** ลิงก์ประชุมออนไลน์: ไม่บังคับ ต้องเป็น https:// และยาวไม่เกิน 500 ตัวอักษร */
+export function meetingUrlField(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  if (raw.length > 500) fail('invalid-argument', 'ลิงก์ประชุมออนไลน์ยาวเกินไป (ไม่เกิน 500 ตัวอักษร)');
+  let u;
+  try { u = new URL(raw); } catch { fail('invalid-argument', 'ลิงก์ประชุมออนไลน์ไม่ถูกต้อง — คัดลอกลิงก์เต็มที่ขึ้นต้นด้วย https://'); }
+  if (u.protocol !== 'https:') fail('invalid-argument', 'ลิงก์ประชุมออนไลน์ต้องขึ้นต้นด้วย https://');
+  return u.toString();
 }
 
 async function loadRoom(db, companyId, roomId) {
@@ -173,7 +185,7 @@ export async function createBooking(ctx, data) {
       user_id: actor.uid, user_name: actor.name || actor.email, user_email: actor.email,
       title: input.title, attendees: JSON.stringify(input.attendees), attendee_count: input.attendees.length,
       equipment_ids: JSON.stringify(equipment.map((e) => e.id)), equipment_names: JSON.stringify(equipment.map((e) => e.name)),
-      note: input.note, status,
+      note: input.note, meeting_url: input.meetingUrl, status,
       recurrence_id: recurrenceId,
       recurrence_rule: isRecurring ? JSON.stringify({ freq: rec.freq, interval: Number(rec.interval) || 1, count: rec.count || null, until: rec.until || null }) : null,
       occurrence_index: i, occurrence_total: occurrences.length,
@@ -243,6 +255,7 @@ export async function updateBooking(ctx, data) {
   if (input.title !== undefined) sets.title = input.title;
   if (input.attendees !== undefined) { sets.attendees = JSON.stringify(input.attendees); sets.attendee_count = input.attendees.length; }
   if (input.note !== undefined) sets.note = input.note;
+  if (input.meetingUrl !== undefined) sets.meeting_url = input.meetingUrl;
   sets.equipment_ids = JSON.stringify(equipment.map((e) => e.id));
   sets.equipment_names = JSON.stringify(equipment.map((e) => e.name));
 

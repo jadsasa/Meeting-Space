@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#eef4ff" />
+  <meta name="description" content="หน้าจอสถานะห้องประชุม" />
+  <title>หน้าจอห้องประชุม — ระบบจองห้องประชุม</title>
+  <script>(function(){try{var t=localStorage.getItem('mrb-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})();</script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="จองห้องประชุม" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
+  <link rel="stylesheet" href="/css/app.css" />
+  <script src="https://cdn.jsdelivr.net/npm/lucide@1.94.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { overflow: hidden; }
+    .dsp { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(.6rem, 1.6vh, 1.2rem); padding: clamp(.8rem, 2.2vh, 1.6rem) clamp(.9rem, 2.4vw, 2rem); }
+    .dsp-top { display: flex; align-items: center; gap: 1rem; }
+    .dsp-top .room { font-size: clamp(1.6rem, 4.2vw, 3.2rem); font-weight: 600; line-height: 1.1; }
+    .dsp-top .meta { color: var(--text-muted); font-size: clamp(.85rem, 1.5vw, 1.1rem); }
+    .dsp-clock { margin-left: auto; text-align: right; }
+    .dsp-clock .t { font-size: clamp(1.8rem, 4.6vw, 3.4rem); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+    .dsp-main { display: grid; gap: clamp(.6rem, 1.6vw, 1.2rem); grid-template-columns: 1.35fr 1fr; min-height: 0; }
+    .dsp-status { border-radius: 28px; padding: clamp(1rem, 3vh, 2.2rem); color: #fff; display: grid; align-content: center; gap: .6rem; position: relative; overflow: hidden; transition: background .6s; }
+    .dsp-status.free { background: linear-gradient(135deg, #16a34a, #22c55e); }
+    .dsp-status.busy { background: linear-gradient(135deg, #dc2626, #f43f5e); }
+    .dsp-status.soon, .dsp-status.checkin { background: linear-gradient(135deg, #d97706, #f59e0b); }
+    .dsp-status.closed { background: linear-gradient(135deg, #475569, #64748b); }
+    .dsp-status .label { font-size: clamp(2.4rem, 7.5vw, 5.6rem); font-weight: 600; line-height: 1; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.15); }
+    .dsp-status .title { font-size: clamp(1.2rem, 2.8vw, 2.2rem); font-weight: 600; }
+    .dsp-status .sub { font-size: clamp(1rem, 2vw, 1.5rem); opacity: .95; }
+    .dsp-status .mascot { position: absolute; right: clamp(.6rem, 2vw, 1.6rem); bottom: clamp(.6rem, 2vh, 1.4rem); width: clamp(80px, 12vw, 150px); filter: drop-shadow(0 6px 12px rgba(0,0,0,.18)); }
+    .dsp-side { display: grid; grid-template-rows: auto 1fr; gap: .8rem; min-height: 0; }
+    .dsp-list { overflow: hidden; display: grid; align-content: start; gap: .5rem; }
+    .dsp-item { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; padding: .65rem .9rem; border-radius: 16px; background: var(--surface, rgba(255,255,255,.7)); }
+    .dsp-item .tm { font-weight: 600; font-variant-numeric: tabular-nums; font-size: clamp(.95rem, 1.6vw, 1.2rem); }
+    .dsp-item .tt { font-weight: 500; font-size: clamp(.95rem, 1.6vw, 1.2rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dsp-item .who { grid-column: 2; color: var(--text-muted); font-size: .85rem; }
+    .dsp-item.now { outline: 3px solid var(--danger, #dc2626); }
+    .dsp-line { position: relative; height: 28px; border-radius: 10px; background: rgba(148,163,184,.25); overflow: hidden; }
+    .dsp-line .blk { position: absolute; top: 0; bottom: 0; background: var(--danger, #dc2626); opacity: .75; }
+    .dsp-line .blk.pending { background: var(--warning, #d97706); opacity: .6; }
+    .dsp-line .nowmark { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #0f172a; border-radius: 2px; }
+    .dsp-hours { display: flex; justify-content: space-between; color: var(--text-muted); font-size: .75rem; margin-top: .2rem; }
+    .dsp-bottom { display: flex; gap: 1rem; align-items: center; }
+    .dsp-qr { display: flex; align-items: center; gap: .7rem; padding: .5rem .9rem .5rem .5rem; border-radius: 18px; background: #fff; color: #0f172a; box-shadow: 0 2px 10px rgba(15,23,42,.08); }
+    .dsp-qr svg { width: clamp(78px, 10vw, 118px); height: auto; display: block; }
+    .dsp-qr strong { display: block; font-size: clamp(.95rem, 1.6vw, 1.2rem); }
+    .dsp-tools { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
+    .dsp-offline { color: var(--danger, #dc2626); font-weight: 500; }
+    .dsp-error { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 2rem; }
+    @media (orientation: portrait), (max-width: 760px) {
+      body { overflow: auto; }
+      .dsp { position: static; min-height: 100dvh; }
+      .dsp-main { grid-template-columns: 1fr; }
+      .dsp-bottom { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-bg" aria-hidden="true"></div>
+  <main id="display" aria-live="polite"><div class="dsp-error"><div class="hint">กำลังโหลดหน้าจอ…</div></div></main>
+  <script type="module" src="/js/pages/display.js"></script>
+</body>
+</html>

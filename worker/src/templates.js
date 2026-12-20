@@ -50,6 +50,7 @@ export function render(type, bookings, meta) {
     ['ผู้จอง', `${b.userName} (${b.userEmail})`],
     b.attendees?.length ? ['ผู้เข้าร่วม', b.attendees.map((a) => a.name).join(', ')] : null,
     b.equipmentNames?.length ? ['อุปกรณ์', b.equipmentNames.join(', ')] : null,
+    b.meetingUrl ? ['ประชุมออนไลน์', b.meetingUrl] : null,
     b.note ? ['หมายเหตุ', b.note] : null,
     reason ? ['เหตุผล', reason] : null,
     meta.actorName && ['cancelled', 'approved', 'rejected', 'updated'].includes(type) ? ['ดำเนินการโดย', meta.actorName] : null,
@@ -70,7 +71,7 @@ export function render(type, bookings, meta) {
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:14px;border-collapse:collapse">
         ${rows.map(([k, v]) => `<tr><td style="padding:8px 0;color:#64748b;width:120px;vertical-align:top;border-bottom:1px solid #f1f5f9">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid #f1f5f9;white-space:pre-line">${esc(v)}</td></tr>`).join('')}
       </table>
-      <p style="margin:24px 0 4px"><a href="${esc(link)}" style="display:inline-block;background:${h.color};color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;font-weight:500">เปิดระบบจองห้องประชุม</a></p>
+      <p style="margin:24px 0 4px">${b.meetingUrl && !['cancelled', 'rejected', 'released', 'expired'].includes(type) ? `<a href="${esc(b.meetingUrl)}" style="display:inline-block;background:#16a34a;color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;font-weight:500;margin:0 8px 8px 0">เข้าร่วมประชุมออนไลน์</a>` : ''}<a href="${esc(link)}" style="display:inline-block;background:${h.color};color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;font-weight:500">เปิดระบบจองห้องประชุม</a></p>
     </td></tr>
     <tr><td style="padding:14px 24px;background:#f8fafc;color:#94a3b8;font-size:12px">อีเมลนี้ส่งอัตโนมัติ กรุณาอย่าตอบกลับ · ${ICONS8_FOOTER}</td></tr>
   </table></td></tr></table></body></html>`;

@@ -80,6 +80,9 @@ export function openBookingForm(ctx, { rooms, equipment, users, booking, preset 
         <span class="hint" id="bk-cap"></span></div>
 
       <div class="field"><span class="label">อุปกรณ์ที่ต้องการ</span><div class="chips" id="bk-eq"></div></div>
+      <div class="field"><label for="bk-url">${icon('video-call', 'style="width:18px;display:inline;vertical-align:-4px"')} ลิงก์ประชุมออนไลน์ (ถ้ามี)</label>
+        <input id="bk-url" name="meetingUrl" type="url" class="input" maxlength="500" inputmode="url" value="${esc(booking?.meetingUrl || '')}" placeholder="วางลิงก์ Microsoft Teams / Zoom / Google Meet">
+        <span class="hint">ลิงก์จะแนบไปในอีเมลแจ้งเตือนและไฟล์ปฏิทินให้ผู้เข้าร่วมกดเข้าได้ทันที</span></div>
       <div class="field"><label for="bk-note">หมายเหตุ</label><textarea id="bk-note" name="note" class="input" maxlength="1000" placeholder="เช่น ต้องการจัดโต๊ะแบบ U-shape">${esc(booking?.note || '')}</textarea></div>
     </form>`,
     footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn btn-primary" type="submit" form="bk">${icon('calendar-check')}${isEdit ? 'บันทึกการแก้ไข' : 'ยืนยันการจอง'}</button>`,
@@ -181,7 +184,9 @@ export function openBookingForm(ctx, { rooms, equipment, users, booking, preset 
       attendees,
       equipmentIds: [...selectedEq],
       note: f.note.value.trim(),
+      meetingUrl: f.meetingUrl.value.trim(),
     };
+    if (payload.meetingUrl && !/^https:\/\//i.test(payload.meetingUrl)) return toast('ลิงก์ประชุมออนไลน์ต้องขึ้นต้นด้วย https://', 'warning');
     if (!isEdit && f.freq?.value) {
       if (!f.count.value && !f.until.value) return toast('การจองซ้ำ: กรุณาระบุจำนวนครั้ง หรือวันสิ้นสุด', 'warning');
       payload.recurrence = { freq: f.freq.value, count: f.count.value ? Number(f.count.value) : null, until: f.until.value || null };
@@ -241,6 +246,7 @@ export function openBookingDetail(ctx, booking, { rooms, equipment, users, onApp
     ['ผู้จอง', `${esc(b.userName)} <span class="hint">${esc(b.userEmail)}</span>`],
     b.attendees?.length ? ['ผู้เข้าร่วม', `<div class="chips">${b.attendees.map((a) => `<span class="chip">${esc(a.name)}</span>`).join('')}</div>`] : null,
     b.equipmentNames?.length ? ['อุปกรณ์', esc(b.equipmentNames.join(', '))] : null,
+    b.meetingUrl ? ['ประชุมออนไลน์', `<a class="btn btn-sm btn-success" href="${esc(b.meetingUrl)}" target="_blank" rel="noopener noreferrer">${icon('video-call')}${esc(meetingLabel(b.meetingUrl))}</a>`] : null,
     b.note ? ['หมายเหตุ', `<span style="white-space:pre-line">${esc(b.note)}</span>`] : null,
     b.recurrenceId ? ['จองซ้ำ', `ครั้งที่ ${b.occurrenceIndex + 1} จาก ${b.occurrenceTotal}`] : null,
     b.status === 'approved' && b.checkInDeadline && !b.checkedIn ? ['Check-in', `ภายใน ${esc(fmtTime(b.checkInDeadline))} น. มิฉะนั้นระบบจะปล่อยห้อง`] : null,
@@ -328,4 +334,15 @@ export async function downloadIcs(ctx, booking) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** ชื่อบริการประชุมออนไลน์จากลิงก์ (แสดงบนปุ่ม) */
+export function meetingLabel(url) {
+  let host = '';
+  try { host = new URL(url).hostname; } catch { return 'เข้าร่วมประชุมออนไลน์'; }
+  if (/teams\.(microsoft|live)\.com$/.test(host)) return 'เข้าร่วมด้วย Microsoft Teams';
+  if (/(^|\.)zoom\.(us|com)$/.test(host)) return 'เข้าร่วมด้วย Zoom';
+  if (host === 'meet.google.com') return 'เข้าร่วมด้วย Google Meet';
+  if (/webex\.com$/.test(host)) return 'เข้าร่วมด้วย Webex';
+  return 'เข้าร่วมประชุมออนไลน์';
 }
