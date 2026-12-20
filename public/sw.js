@@ -1,7 +1,7 @@
 // Service Worker: ให้ติดตั้งเป็นแอปได้ และเปิดหน้าเว็บได้แม้เน็ตหลุดชั่วคราว
 // ใช้ "network-first" ทุกไฟล์ → ผู้ใช้ได้เวอร์ชันล่าสุดทุกครั้งที่ออนไลน์ (ไม่มีปัญหาไฟล์ค้างหลัง deploy)
 // ไม่แคช /api/* เด็ดขาด (ข้อมูลการจองต้องสดเสมอ และมีข้อมูลส่วนตัว)
-const CACHE = 'meeting-space-v1';
+const CACHE = 'meeting-space-v2';
 const PRECACHE = ['/offline', '/css/app.css', '/favicon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

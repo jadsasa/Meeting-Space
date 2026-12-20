@@ -3,7 +3,7 @@ import { call } from '../api.js';
 import { openBookingDetail } from '../booking-ui.js';
 import { approveFlow } from '../approve-ui.js';
 import { esc, toast } from '../ui.js';
-import { icon, renderIcons, successArt } from '../icons.js';
+import { icon, renderIcons, mascot } from '../icons.js';
 import { fmtDayMonth, fmtTime, fmtDateTime, durationText } from '../thai-date.js';
 
 export function render(el, ctx) {
@@ -18,7 +18,7 @@ export function render(el, ctx) {
   const draw = () => {
     ctx.setBadge('pending', pending.length);
     if (!pending.length) {
-      list.innerHTML = `<div class="empty">${successArt()}<strong>ไม่มีรายการรออนุมัติ</strong><span class="hint">เยี่ยมมาก! จัดการครบทุกรายการแล้ว</span></div>`;
+      list.innerHTML = `<div class="empty">${mascot('party')}<strong>ไม่มีรายการรออนุมัติ</strong><span class="hint">เยี่ยมมาก! จัดการครบทุกรายการแล้ว</span></div>`;
       return;
     }
     list.innerHTML = `<div class="table-wrap"><table class="table">

@@ -17,11 +17,13 @@
   <div class="app-bg" aria-hidden="true"></div>
   <main class="auth-wrap">
     <section class="auth-card glass" style="text-align:center">
+      <div id="art" style="width:180px;margin:0 auto .5rem" aria-hidden="true"></div>
       <h1 class="h1">ไม่พบหน้านี้</h1>
       <p class="muted">ลิงก์อาจไม่ถูกต้องหรือหน้านี้ถูกย้ายไปแล้ว</p>
       <a class="btn btn-primary" href="/">กลับหน้าแรก</a>
     </section>
   </main>
   <script type="module" src="/js/pwa.js"></script>
+  <script type="module">import { lostArt } from '/js/icons.js'; document.getElementById('art').innerHTML = lostArt();</script>
 </body>
 </html>

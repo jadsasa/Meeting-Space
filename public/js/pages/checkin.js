@@ -3,14 +3,14 @@ import '../pwa.js';
 import { call } from '../api.js';
 import { currentUser } from '../session.js';
 import { esc, toast, withBusy } from '../ui.js';
-import { mascot, successArt, lockArt, icon, renderIcons } from '../icons.js';
+import { mascot, icon, renderIcons } from '../icons.js';
 import { fmtTime, fmtDateLong } from '../thai-date.js';
 
 const box = document.getElementById('checkin');
 const roomId = new URLSearchParams(location.search).get('room') || '';
 
 function showError(title, detail = '') {
-  box.innerHTML = `<div class="stack text-center" style="align-items:center">${lockArt('mascot')}<h1 class="h2">${esc(title)}</h1>${detail ? `<p class="muted">${esc(detail)}</p>` : ''}</div>`;
+  box.innerHTML = `<div class="stack text-center" style="align-items:center">${mascot('sad', 'mascot')}<h1 class="h2">${esc(title)}</h1>${detail ? `<p class="muted">${esc(detail)}</p>` : ''}</div>`;
 }
 
 const me = await currentUser().catch(() => null);
@@ -43,7 +43,7 @@ async function load(quiet = false) {
   box.innerHTML = `
     <div class="stack" style="gap:1rem">
       <div class="text-center">
-        <div style="width:84px;margin:0 auto">${mascot(s.checkIn ? 'happy' : 'sleep')}</div>
+        <div style="width:84px;margin:0 auto">${mascot(s.checkIn ? 'happy' : /ยังไม่ถึงเวลา|รอผู้ดูแล/.test(s.message) ? 'wait' : s.message.includes('แล้ว') ? 'party' : 'sleep')}</div>
         <div class="hint mt-2">${esc(fmtDateLong(now))}</div>
         <h1 class="h1" style="border-bottom:4px solid ${esc(s.room.color)};display:inline-block;padding-bottom:.2rem">${esc(s.room.name)}</h1>
         ${s.room.location ? `<div class="hint">${icon('map-pin', 'style="width:14px;display:inline;vertical-align:-2px"')} ${esc(s.room.location)}</div>` : ''}
@@ -63,7 +63,7 @@ async function load(quiet = false) {
     await withBusy(e.currentTarget, async () => {
       try {
         await call('checkInBooking', { bookingId: s.checkIn.id });
-        box.innerHTML = `<div class="stack text-center" style="align-items:center">${successArt('mascot')}
+        box.innerHTML = `<div class="stack text-center" style="align-items:center"><div style="width:120px">${mascot('party')}</div>
           <h1 class="h1">Check-in เรียบร้อย</h1><p class="muted">${esc(s.checkIn.title)} · ${esc(s.room.name)}<br>ขอให้ประชุมราบรื่นครับ</p></div>`;
         toast('Check-in เรียบร้อย', 'success');
       } catch (err) {

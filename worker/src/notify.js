@@ -3,6 +3,7 @@
 import { render } from './templates.js';
 import { getSettings } from './db.js';
 import { buildIcs } from '../../public/js/ics.js';
+import { ICON_URL, ICONS8_FOOTER } from './templates.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -109,13 +110,14 @@ export async function sendLine(env, lineUserIds, text) {
 }
 
 /** กรอบอีเมลแบบเรียบง่าย (ใช้กับอีเมลระบบที่ไม่ใช่การจอง) */
-function simpleEmail(title, paragraphs, button) {
+function simpleEmail(title, paragraphs, button, iconName = 'calendar') {
   const html = `<!doctype html><html lang="th"><body style="font-family:Prompt,'Segoe UI',Tahoma,sans-serif;background:#f1f5f9;padding:24px">
   <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:24px">
+    <img src="${ICON_URL(iconName)}" width="56" height="56" alt="" style="display:block;margin-bottom:8px">
     <h2 style="margin:0 0 12px;color:#1e3a8a">${esc(title)}</h2>
     ${paragraphs.map((p) => `<p style="white-space:pre-line">${esc(p)}</p>`).join('')}
     ${button ? `<p><a href="${esc(button.link)}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 20px;border-radius:999px;text-decoration:none">${esc(button.label)}</a></p>` : ''}
-    <p style="color:#94a3b8;font-size:12px">อีเมลนี้ส่งอัตโนมัติจากระบบจองห้องประชุม</p>
+    <p style="color:#94a3b8;font-size:12px">อีเมลนี้ส่งอัตโนมัติจากระบบจองห้องประชุม · ${ICONS8_FOOTER}</p>
   </div></body></html>`;
   const text = [title, '', ...paragraphs, button ? `\n${button.label}: ${button.link}` : ''].join('\n');
   return { html, text };
@@ -129,7 +131,7 @@ export function inviteEmail({ companyName, inviterName, roleText, link, code, ex
       `${inviterName || 'ผู้ดูแลระบบ'} เชิญคุณเข้าใช้ระบบจองห้องประชุมของ ${companyName} ในบทบาท ${roleText}`,
       `โค้ดเชิญ: ${code}\nใช้ได้ถึง ${expiresText}`,
       'กดปุ่มด้านล่างเพื่อสมัครบัญชีและเข้าร่วมบริษัท',
-    ], { label: 'เข้าร่วมบริษัท', link }),
+    ], { label: 'เข้าร่วมบริษัท', link }, 'new-post'),
   };
 }
 
@@ -140,7 +142,7 @@ export function backupEmail({ companyName, dateText, counts }) {
       `ไฟล์แนบคือข้อมูลทั้งหมดของ ${companyName} ณ ${dateText}`,
       `ห้อง ${counts.rooms} · ผู้ใช้ ${counts.members} · การจอง ${counts.bookings} รายการ`,
       'เก็บไฟล์นี้ไว้ในที่ปลอดภัย เพราะมีชื่อและอีเมลของพนักงาน ใช้กู้ข้อมูลกรณีฉุกเฉินหรือย้ายระบบได้',
-    ]),
+    ], null, 'download'),
   };
 }
 
@@ -151,7 +153,7 @@ export function alertEmail({ appUrl, count, samples }) {
       `ในชั่วโมงที่ผ่านมามีข้อผิดพลาดฝั่ง server ${count} ครั้ง`,
       `ตัวอย่าง:\n${samples.join('\n')}`,
       'ดูรายละเอียดเพิ่มที่ Cloudflare → Workers & Pages → meeting-space → Observability',
-    ], appUrl ? { label: 'ตรวจสถานะระบบ', link: `${appUrl}/health` } : null),
+    ], appUrl ? { label: 'ตรวจสถานะระบบ', link: `${appUrl}/health` } : null, 'error'),
   };
 }
 
@@ -160,10 +162,12 @@ export function passwordResetEmail({ name, link, minutes }) {
   const text = `สวัสดี ${name}\n\nกดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (ใช้ได้ ${minutes} นาที ครั้งเดียว):\n${link}\n\nถ้าคุณไม่ได้ขอรีเซ็ตรหัสผ่าน ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้`;
   const html = `<!doctype html><html lang="th"><body style="font-family:Prompt,'Segoe UI',Tahoma,sans-serif;background:#f1f5f9;padding:24px">
   <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:24px">
+    <img src="${ICON_URL('key')}" width="56" height="56" alt="" style="display:block;margin-bottom:8px">
     <h2 style="margin:0 0 12px;color:#1e3a8a">ตั้งรหัสผ่านใหม่</h2>
     <p>สวัสดี ${esc(name)}</p><p>กดปุ่มด้านล่างเพื่อตั้งรหัสผ่านใหม่ ลิงก์ใช้ได้ ${minutes} นาทีและใช้ได้ครั้งเดียว</p>
     <p><a href="${esc(link)}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 20px;border-radius:999px;text-decoration:none">ตั้งรหัสผ่านใหม่</a></p>
     <p style="color:#64748b;font-size:13px">ถ้าคุณไม่ได้ขอรีเซ็ตรหัสผ่าน ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้</p>
+    <p style="color:#94a3b8;font-size:12px">${ICONS8_FOOTER}</p>
   </div></body></html>`;
   return { subject, text, html };
 }

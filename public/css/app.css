@@ -459,3 +459,25 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
   .shell { display: block; }
   .glass { box-shadow: none; background: #fff; }
 }
+
+/* ---------- ไอคอน Icons8 (Plasticine) ---------- */
+img.i8 { display: inline-block; width: 1.25em; height: 1.25em; flex: none; object-fit: contain; vertical-align: middle; user-select: none; }
+.btn img.i8 { width: 20px; height: 20px; }
+.btn-sm img.i8 { width: 18px; height: 18px; }
+.btn-icon img.i8 { width: 22px; height: 22px; }
+.nav a img.i8 { width: 26px; height: 26px; }
+.toast img.i8 { width: 22px; height: 22px; margin-top: 1px; }
+.stat .stat-icon { width: 46px; height: 46px; justify-self: end; margin-top: -2.4rem; }
+.i8-credit { font-size: 0.72rem; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; opacity: 0.8; }
+.i8-credit:hover { opacity: 1; color: var(--primary); }
+
+/* ---------- ภาพประกอบหน้าเข้าสู่ระบบ ---------- */
+.auth-split { display: grid; gap: 2.5rem; align-items: center; justify-items: center; width: min(100%, 1040px); }
+.auth-art { display: none; text-align: center; }
+.auth-art svg.scene { width: min(100%, 460px); height: auto; filter: drop-shadow(0 10px 24px rgba(15, 23, 42, 0.08)); }
+.auth-art .tagline { font-size: 1.35rem; font-weight: 600; margin-top: 0.75rem; }
+@media (min-width: 900px) {
+  .auth-split { grid-template-columns: 1.1fr 1fr; }
+  .auth-art { display: block; }
+}
+.empty svg.cartoon, .auth-card svg.cartoon { overflow: visible; }

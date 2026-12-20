@@ -126,7 +126,7 @@ export function render(el, ctx) {
     out.innerHTML = `
     <div class="grid-auto">
       ${[['การจองที่ใช้งาน', r.totals.used, 'calendar-check'], ['ชั่วโมงรวม', hours(r.totals.minutes), 'clock'], ['อัตราการใช้เฉลี่ย', pct(r.totals.avgUtil), 'chart-column'], ['ยกเลิก / ไม่มา / ไม่อนุมัติ', r.totals.lost, 'ban']]
-        .map(([label, value, ic], i) => `<div class="glass stat fade-in-up d${i}"><span class="row hint" style="gap:.4rem">${icon(ic, 'style="width:16px"')}${label}</span><span class="value">${esc(value)}</span></div>`).join('')}
+        .map(([label, value, ic], i) => `<div class="glass stat fade-in-up d${i}"><span class="hint">${label}</span><span class="value">${esc(value)}</span>${icon(ic, 'class="i8 stat-icon"')}</div>`).join('')}
     </div>
     ${r.truncated ? `<p class="hint" style="color:var(--warning)">ข้อมูลรายการจองมากกว่า ${MAX_ROWS} รายการ — ผู้จองสูงสุดและช่วงเวลายอดนิยมคำนวณจาก ${MAX_ROWS} รายการแรก (ยอดรวมและอัตราการใช้ห้องยังถูกต้อง)</p>` : ''}
     <section class="glass card fade-in-up">

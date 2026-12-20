@@ -7,6 +7,14 @@ export const whenText = (b) => `${fmtDate(b.start)} เวลา ${fmtTime(b.sta
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// ไอคอน Icons8 (Plasticine, PNG 100px — ใช้ฟรีโดยมีลิงก์ icons8.com ท้ายอีเมล)
+export const ICON_URL = (name) => `https://img.icons8.com/plasticine/100/${name}.png`;
+export const ICONS8_FOOTER = 'ไอคอนโดย <a href="https://icons8.com" style="color:#94a3b8">Icons8</a>';
+const ICON = {
+  created: 'checked', pending: 'clock', pendingAdmin: 'approval', approved: 'checked', rejected: 'cancel', updated: 'edit',
+  cancelled: 'cancel', reminder: 'alarm', released: 'meeting-room', expired: 'clock',
+};
+
 const HEAD = {
   created: { color: '#2563eb', title: 'ยืนยันการจองห้องประชุม', intro: 'การจองของคุณได้รับการยืนยันแล้ว' },
   pending: { color: '#d97706', title: 'การจองรออนุมัติ', intro: 'การจองของคุณถูกส่งให้ผู้ดูแลอนุมัติแล้ว จะแจ้งผลให้ทราบอีกครั้ง' },
@@ -53,8 +61,10 @@ export function render(type, bookings, meta) {
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px"><tr><td align="center">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(15,23,42,.08)">
     <tr><td style="background:${h.color};padding:20px 24px;color:#fff">
-      <div style="font-size:13px;opacity:.9">${esc(meta.companyName)} · ระบบจองห้องประชุม</div>
-      <div style="font-size:20px;font-weight:600;margin-top:4px">${esc(h.title)}</div></td></tr>
+      <table role="presentation" cellspacing="0" cellpadding="0"><tr>
+        <td style="padding-right:14px;vertical-align:middle"><img src="${ICON_URL(ICON[type] || 'calendar')}" width="52" height="52" alt="" style="display:block;background:#ffffff;border-radius:14px;padding:4px"></td>
+        <td style="vertical-align:middle;color:#fff"><div style="font-size:13px;opacity:.9">${esc(meta.companyName)} · ระบบจองห้องประชุม</div>
+        <div style="font-size:20px;font-weight:600;margin-top:4px">${esc(h.title)}</div></td></tr></table></td></tr>
     <tr><td style="padding:20px 24px">
       <p style="margin:0 0 16px;font-size:15px">${esc(intro)}</p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:14px;border-collapse:collapse">
@@ -62,7 +72,7 @@ export function render(type, bookings, meta) {
       </table>
       <p style="margin:24px 0 4px"><a href="${esc(link)}" style="display:inline-block;background:${h.color};color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;font-weight:500">เปิดระบบจองห้องประชุม</a></p>
     </td></tr>
-    <tr><td style="padding:14px 24px;background:#f8fafc;color:#94a3b8;font-size:12px">อีเมลนี้ส่งอัตโนมัติ กรุณาอย่าตอบกลับ</td></tr>
+    <tr><td style="padding:14px 24px;background:#f8fafc;color:#94a3b8;font-size:12px">อีเมลนี้ส่งอัตโนมัติ กรุณาอย่าตอบกลับ · ${ICONS8_FOOTER}</td></tr>
   </table></td></tr></table></body></html>`;
 
   return { subject, text, html };

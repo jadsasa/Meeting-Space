@@ -4,7 +4,7 @@ import { requireSession, logout } from './session.js';
 import { thaiError, call } from './api.js';
 import { poll } from './data.js';
 import { esc, initials, ROLE_TEXT, loader, toast } from './ui.js';
-import { icon, renderIcons, logo, lockArt } from './icons.js';
+import { icon, renderIcons, logo, lockArt, mascot } from './icons.js';
 import { renderThemePicker } from './theme.js';
 
 /**
@@ -99,7 +99,7 @@ async function render() {
   if (!route) {
     const exists = ROUTES.some((r) => r.path === path);
     titleEl.textContent = exists ? 'ไม่มีสิทธิ์เข้าถึง' : 'ไม่พบหน้านี้';
-    view.innerHTML = `<section class="glass card fade-in-up"><div class="empty">${lockArt()}<strong>${exists ? 'หน้านี้สำหรับผู้ดูแลระบบเท่านั้น' : 'ไม่พบหน้าที่คุณต้องการ'}</strong><a class="btn btn-primary" href="#${DEFAULT_PATH}">กลับหน้าปฏิทิน</a></div></section>`;
+    view.innerHTML = `<section class="glass card fade-in-up"><div class="empty">${exists ? lockArt() : mascot('lost')}<strong>${exists ? 'หน้านี้สำหรับผู้ดูแลระบบเท่านั้น' : 'ไม่พบหน้าที่คุณต้องการ'}</strong><a class="btn btn-primary" href="#${DEFAULT_PATH}">กลับหน้าปฏิทิน</a></div></section>`;
     return;
   }
 
@@ -116,7 +116,7 @@ async function render() {
   } catch (err) {
     console.error(err);
     if (token !== renderToken) return;
-    view.innerHTML = `<section class="glass card"><div class="empty">${lockArt()}<strong>โหลดหน้านี้ไม่สำเร็จ</strong><span class="hint">${esc(err.thai || thaiError(err))}</span><button class="btn" onclick="location.reload()">ลองใหม่</button></div></section>`;
+    view.innerHTML = `<section class="glass card"><div class="empty">${mascot('sad')}<strong>โหลดหน้านี้ไม่สำเร็จ</strong><span class="hint">${esc(err.thai || thaiError(err))}</span><button class="btn" onclick="location.reload()">ลองใหม่</button></div></section>`;
   }
 }
 

@@ -1,5 +1,5 @@
 // UI helpers: toast, modal, ยืนยัน, สถานะว่าง, ป้องกัน XSS
-import { icon, renderIcons, emptyArt } from './icons.js';
+import { icon, renderIcons, mascot } from './icons.js';
 
 /** escape HTML — ใช้กับข้อมูลจากผู้ใช้ทุกครั้งก่อนใส่ innerHTML */
 export function esc(value) {
@@ -92,8 +92,8 @@ export async function withBusy(button, fn) {
   }
 }
 
-export function emptyState(message, sub = '') {
-  return `<div class="empty">${emptyArt()}<div><strong>${esc(message)}</strong>${sub ? `<div class="hint">${esc(sub)}</div>` : ''}</div></div>`;
+export function emptyState(message, sub = '', mood = 'sleep') {
+  return `<div class="empty">${mascot(mood)}<div><strong>${esc(message)}</strong>${sub ? `<div class="hint">${esc(sub)}</div>` : ''}</div></div>`;
 }
 
 export const loader = () => '<div class="page-loader"><div class="stack" style="width:min(100%,520px)"><div class="skeleton" style="height:28px;width:40%"></div><div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:120px"></div></div></div>';

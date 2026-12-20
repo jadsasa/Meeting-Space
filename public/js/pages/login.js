@@ -1,7 +1,7 @@
 import { auth, thaiError } from '../api.js';
 import { currentUser } from '../session.js';
 import { toast, withBusy, openModal, esc } from '../ui.js';
-import { mascot, renderIcons } from '../icons.js';
+import { mascot, meetingScene, renderIcons } from '../icons.js';
 import { renderThemePicker } from '../theme.js';
 import { mountCaptcha } from '../captcha.js';
 
@@ -9,6 +9,7 @@ const next = new URLSearchParams(location.search).get('next');
 const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
 
 document.getElementById('mascot').innerHTML = mascot('happy', 'mascot');
+document.getElementById('auth-art').innerHTML = `${meetingScene()}<div class="tagline">จองห้องง่าย ไม่ชนกัน</div><p class="muted" style="margin:.3rem 0 0">ดูตารางว่าง · จองล่วงหน้า · Check-in ด้วย QR</p>`;
 renderThemePicker(document.getElementById('theme'));
 renderIcons();
 
