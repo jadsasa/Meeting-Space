@@ -7,12 +7,12 @@ export const ICONS8_STYLE = 'plasticine';
 export const I8 = {
   'calendar-days': 'calendar', 'calendar-check': 'today', 'calendar-plus': 'planner', 'user-cog': 'user-male-circle', user: 'user-male',
   inbox: 'approval', 'door-open': 'meeting-room', monitor: 'video-projector', users: 'conference-call', 'chart-column': 'bar-chart',
-  settings: 'settings', history: 'time-machine', 'building-2': 'company', plus: 'plus', pencil: 'edit', 'trash-2': 'trash',
-  x: 'delete-sign', check: 'checkmark', ban: 'cancel', download: 'download', copy: 'copy', send: 'sent', search: 'search',
+  settings: 'settings', history: 'time-machine', 'building-2': 'company', plus: 'plus-math', pencil: 'pencil', 'trash-2': 'trash',
+  x: 'delete-sign', check: 'checkmark', ban: 'private', download: 'download', copy: 'copy', send: 'sent', search: 'search',
   repeat: 'repeat', link: 'link', 'file-text': 'pdf', 'file-spreadsheet': 'microsoft-excel-2019', printer: 'print',
   'qr-code': 'qr-code', smartphone: 'iphone', 'user-plus': 'add-user-male', 'rotate-ccw': 'undo', 'map-pin': 'marker',
   clock: 'clock', 'circle-check': 'checked', 'circle-x': 'cancel', 'triangle-alert': 'error', info: 'info',
-  'log-out': 'logout-rounded-left', menu: 'menu', mail: 'new-post', bell: 'alarm',
+  'log-out': 'export', menu: 'menu', mail: 'new-post', bell: 'alarm',
 };
 export const i8url = (name) => `https://img.icons8.com/${ICONS8_STYLE}/100/${I8[name] || name}.png`;
 export const ICONS8_CREDIT = '<a class="i8-credit" href="https://icons8.com" target="_blank" rel="noopener">Icons by Icons8</a>';

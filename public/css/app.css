@@ -481,3 +481,7 @@ img.i8 { display: inline-block; width: 1.25em; height: 1.25em; flex: none; objec
   .auth-art { display: block; }
 }
 .empty svg.cartoon, .auth-card svg.cartoon { overflow: visible; }
+
+/* ไอคอนบนปุ่มสี/เมนูที่เลือก: พื้นขาวรองให้อ่านง่าย */
+.btn-primary img.i8, .btn-danger img.i8, .btn-success img.i8, .nav a[aria-current='page'] img.i8 { background: #fff; border-radius: 7px; padding: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.nav a img.i8 { width: 28px; height: 28px; }
