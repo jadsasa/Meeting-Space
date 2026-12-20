@@ -10,6 +10,7 @@ export const DESIGN_KEY = 'mrb-design';
 export const VARS_KEY = 'mrb-vars';
 export const VARS_DARK_KEY = 'mrb-vars-dark'; // ใช้กับธีม "ตามระบบ"
 export const AUTO_KEY = 'mrb-auto';
+export const STYLE_KEY = 'mrb-style';   // สไตล์การ์ด (สคริปต์ใน head ใช้ตั้ง data-style)
 
 /** ธีมสำเร็จรูป: [id, ชื่อ, โหมด, สีหลัก, สีรอง, พื้นหลังโทน 1, 2, 3] */
 const RAW = [
@@ -37,10 +38,19 @@ export const ICON_SIZES = [['s', 'เล็ก', 1], ['m', 'กลาง', 1.25]
 export const FONT_SIZES = [['s', 'เล็ก', '93.75%'], ['m', 'ปกติ', '100%'], ['l', 'ใหญ่', '112.5%'], ['xl', 'ใหญ่มาก', '125%']];
 export const RADII = [['s', 'เหลี่ยม', 8, 6], ['m', 'มน', 18, 12], ['l', 'กลม', 26, 18]];
 
+// สไตล์การ์ด: [id, ชื่อสั้นบนการ์ด, ชื่อเต็ม]
+export const STYLES = [
+  ['glass', 'Glass', 'Glassmorphism — โปร่งใส เบลอพื้นหลัง'],
+  ['aurora', 'Aurora', 'Aurora — พื้นไล่สีเรืองแสง ขอบเรือง'],
+  ['clay', 'Clay', 'Claymorphism — นูนนุ่ม เงาด้านใน'],
+  ['classic', 'Classic', 'Classic — พื้นทึบ เงาบาง เรียบร้อย'],
+  ['brutal', 'Brutal', 'Brutal — ขอบหนา เงาแข็ง ไม่เบลอ'],
+];
+
 export const DEFAULT_DESIGN = {
   theme: 'auto',                       // id ธีม | 'auto' (ตามระบบ) | 'custom'
   custom: { mode: 'light', primary: '#2563eb', accent: '#db2777' },
-  icon: 'm', font: 'm', radius: 'm',
+  icon: 'm', font: 'm', radius: 'm', style: 'glass',
 };
 
 // ---------- เครื่องมือสี ----------
@@ -159,6 +169,8 @@ export function applyDesign(design = getDesign(), { save = true } = {}) {
   root.setAttribute('style', cssText(vars));
   root.dataset.theme = seed.mode;          // light | dark (Turnstile/ส่วนอื่นอ่านค่านี้)
   root.dataset.palette = design.theme;
+  const style = STYLES.some((x) => x[0] === design.style) ? design.style : 'glass';
+  root.dataset.style = style;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = vars['--bg-base'];
   if (save) {
@@ -167,6 +179,7 @@ export function applyDesign(design = getDesign(), { save = true } = {}) {
     store(VARS_KEY, cssText(design.theme === 'auto' ? { ...buildPalette(byId('light')), ...sizeVars(design) } : vars));
     store(VARS_DARK_KEY, design.theme === 'auto' ? cssText({ ...buildPalette(byId('dark')), ...sizeVars(design) }) : null);
     store(AUTO_KEY, design.theme === 'auto' ? '1' : null);
+    store(STYLE_KEY, style);
   }
   document.dispatchEvent(new CustomEvent('themechange', { detail: design }));
   return vars;
