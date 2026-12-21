@@ -27,9 +27,11 @@
       <h1 class="h1 text-center fade-in-up d1">เข้าร่วมบริษัท</h1>
       <p id="invite-info" class="muted text-center mt-1 mb-6 fade-in-up d1">กรอกโค้ดเชิญที่ได้รับจากผู้ดูแลระบบ</p>
 
+      <div id="join-status" class="stack text-center fade-in-up" hidden aria-live="polite"></div>
+
       <form id="join-form" class="stack fade-in-up d2" novalidate>
         <div class="field">
-          <label for="code">โค้ดเชิญ</label>
+          <label for="code">โค้ดเชิญ หรือโค้ดลิงก์เข้าร่วม</label>
           <div class="flex gap-2">
             <input id="code" name="code" class="input uppercase tracking-widest" required maxlength="20" autocomplete="off" />
             <button type="button" id="check-code" class="btn">ตรวจโค้ด</button>

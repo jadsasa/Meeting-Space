@@ -1,5 +1,5 @@
 import { auth, thaiError } from '../api.js';
-import { currentUser } from '../session.js';
+import { currentUser, nonMemberRoute } from '../session.js';
 import { toast, withBusy, openModal, esc } from '../ui.js';
 import { mascot, meetingScene, renderIcons } from '../icons.js';
 import { applyDesign, getDesign } from '../theme.js';
@@ -21,7 +21,7 @@ if (new URLSearchParams(location.search).has('deleted')) {
 }
 
 const existing = await currentUser().catch(() => null);
-if (existing) location.replace(existing.member ? safeNext : '/signup?step=company');
+if (existing) location.replace(existing.member ? safeNext : await nonMemberRoute(safeNext));
 
 const form = document.getElementById('login-form');
 form.addEventListener('submit', async (e) => {
@@ -33,7 +33,7 @@ form.addEventListener('submit', async (e) => {
     try {
       await auth.login(email, password);
       const me = await currentUser();
-      location.replace(me?.member ? safeNext : '/signup?step=company');
+      location.replace(me?.member ? safeNext : await nonMemberRoute(safeNext));
     } catch (err) {
       toast(err.thai || thaiError(err), 'error');
     }

@@ -10,6 +10,15 @@ export function render(el, ctx) {
   let search = '';
 
   el.innerHTML = `
+  <section class="glass card fade-in-up" id="req-card" hidden>
+    <div class="card-header"><div><h2 class="h2">คำขอเข้าร่วม</h2><p class="hint">คนที่สมัครผ่านลิงก์เข้าร่วมด้วยอีเมลที่ไม่ใช่โดเมนบริษัท</p></div></div>
+    <div id="requests"></div>
+  </section>
+  <section class="glass card fade-in-up">
+    <div class="card-header"><div><h2 class="h2">ลิงก์เข้าร่วมบริษัท</h2><p class="hint">ส่งครั้งเดียว ใช้ได้ตลอด ไม่ต้องสร้างโค้ดเชิญใหม่ทุกเดือน</p></div>
+      <label class="row" style="gap:.5rem;cursor:pointer;flex-wrap:nowrap"><input type="checkbox" id="join-on" style="width:20px;height:20px"> <span>เปิดใช้งาน</span></label></div>
+    <div id="join-box" class="stack"><p class="hint">กำลังโหลด…</p></div>
+  </section>
   <section class="glass card fade-in-up">
     <div class="card-header">
       <div><h2 class="h2">ผู้ใช้งาน</h2><p class="hint" id="user-count"></p></div>
@@ -67,7 +76,98 @@ export function render(el, ctx) {
     renderIcons(el.querySelector('#invites'));
   };
 
+  // ---------- ลิงก์เข้าร่วมถาวร ----------
+  let join = null;
+  const joinBox = el.querySelector('#join-box');
+  const drawJoin = () => {
+    el.querySelector('#join-on').checked = join.enabled;
+    if (!join.enabled) {
+      joinBox.innerHTML = `<p class="muted" style="margin:0">เปิดใช้งานแล้วจะได้ลิงก์เดียวสำหรับทั้งบริษัท ปักหมุดในกลุ่ม LINE หรือพิมพ์ QR ติดไว้ได้เลย</p>
+        <ul class="hint" style="margin:0;padding-left:1.2rem;line-height:1.8"><li>อีเมลโดเมนบริษัท (เช่น @บริษัท.com): ยืนยันอีเมลแล้วเข้าได้ทันที</li><li>อีเมลอื่น: ส่งคำขอ ผู้ดูแลระบบกดอนุมัติครั้งเดียว</li></ul>`;
+      return;
+    }
+    joinBox.innerHTML = `
+      <div class="grid gap-4" style="grid-template-columns:auto 1fr;align-items:start">
+        <div id="join-qr" style="width:132px;background:#fff;padding:.35rem;border-radius:12px" aria-label="QR Code ลิงก์เข้าร่วม"></div>
+        <div class="stack" style="gap:.5rem;min-width:0">
+          <div class="label">ลิงก์เข้าร่วม</div>
+          <div class="row" style="flex-wrap:nowrap"><input class="input" readonly value="${esc(join.link)}" aria-label="ลิงก์เข้าร่วม">
+            <button type="button" class="btn" data-join-copy>${icon('copy')}คัดลอก</button></div>
+          <div class="row"><button type="button" class="btn btn-sm" data-join-print>${icon('printer')}พิมพ์ QR</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-join-regen>${icon('refresh-cw')}สร้างลิงก์ใหม่</button></div>
+          <span class="hint">ถ้าลิงก์หลุดไปถึงคนนอก กด "สร้างลิงก์ใหม่" ลิงก์เดิมจะใช้ไม่ได้ทันที (คนที่เข้าร่วมแล้วไม่กระทบ)</span>
+        </div>
+      </div>
+      <form id="join-dom" class="field" style="margin:0">
+        <label for="join-domains">โดเมนอีเมลบริษัท (เข้าร่วมได้ทันทีหลังยืนยันอีเมล)</label>
+        <div class="row" style="flex-wrap:nowrap"><input id="join-domains" class="input" placeholder="เช่น jjandm.com" value="${esc(join.domains.join(', '))}">
+          <button class="btn" type="submit">${icon('save')}บันทึก</button></div>
+        <span class="hint">${join.domains.length ? `อีเมล ${join.domains.map((d) => `@${esc(d)}`).join(', ')} เข้าได้เอง · อีเมลอื่นต้องรออนุมัติ` : 'ยังไม่ได้ตั้ง: ทุกคนที่สมัครผ่านลิงก์ต้องรอผู้ดูแลระบบอนุมัติ'}${join.emailEnabled ? '' : ' · ⚠ ระบบอีเมลยังไม่พร้อม การยืนยันด้วยอีเมลจะใช้ไม่ได้'}</span>
+      </form>`;
+    renderIcons(joinBox);
+    import('../vendor/qrcode.mjs').then(({ default: qrcode }) => {
+      const q = qrcode(0, 'M'); q.addData(join.link); q.make();
+      const box = joinBox.querySelector('#join-qr');
+      if (box) box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    });
+  };
+  const saveJoin = async (data, msg) => {
+    try { join = await call('updateJoinSettings', data); drawJoin(); if (msg) toast(msg, 'success'); } catch (err) { toast(err.thai, 'error'); drawJoin(); }
+  };
+  call('getJoinSettings').then((r) => { join = r; drawJoin(); }).catch((err) => { joinBox.innerHTML = `<p class="hint">${esc(err.thai)}</p>`; });
+  el.querySelector('#join-on').addEventListener('change', (e) => saveJoin({ enabled: e.target.checked }, e.target.checked ? 'เปิดลิงก์เข้าร่วมแล้ว' : 'ปิดลิงก์เข้าร่วมแล้ว ลิงก์เดิมใช้ไม่ได้จนกว่าจะเปิดอีกครั้ง'));
+  joinBox.addEventListener('submit', (e) => { e.preventDefault(); saveJoin({ domains: joinBox.querySelector('#join-domains').value }, 'บันทึกโดเมนแล้ว'); });
+  joinBox.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-join-copy]')) copyText(join.link);
+    if (e.target.closest('[data-join-regen]') && await confirmDialog({ title: 'สร้างลิงก์ใหม่?', message: 'ลิงก์และ QR เดิมจะใช้ไม่ได้ทันที ต้องส่งลิงก์ใหม่ให้พนักงานที่ยังไม่ได้เข้าร่วม', confirmText: 'สร้างลิงก์ใหม่', danger: true })) {
+      saveJoin({ regenerate: true }, 'สร้างลิงก์ใหม่แล้ว');
+    }
+    if (e.target.closest('[data-join-print]')) {
+      const svg = joinBox.querySelector('#join-qr').innerHTML;
+      const w = window.open('', '_blank');
+      if (!w) { toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต popup แล้วลองอีกครั้ง', 'warning'); return; }
+      w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>QR เข้าร่วม ${esc(ctx.company.name)}</title>
+        <style>body{font-family:Prompt,'Segoe UI',Tahoma,sans-serif;text-align:center;padding:40px}svg{width:320px;height:320px}h1{margin:.2em 0}p{color:#475569}</style></head>
+        <body><h1>ระบบจองห้องประชุม</h1><p style="font-size:1.2rem">${esc(ctx.company.name)}</p>${svg}<p>สแกนเพื่อสมัครและเข้าร่วมบริษัท</p><p style="font-size:.85rem;word-break:break-all">${esc(join.link)}</p>
+        <script>window.onload=()=>window.print()<\/script></body></html>`);
+      w.document.close();
+    }
+  });
+
+  // ---------- คำขอเข้าร่วม ----------
+  let requests = [];
+  const drawRequests = () => {
+    el.querySelector('#req-card').hidden = !requests.length;
+    el.querySelector('#requests').innerHTML = requests.length ? `<div class="table-wrap"><table class="table">
+      <thead><tr><th>ชื่อ</th><th>สถานะ</th><th>ส่งคำขอเมื่อ</th><th></th></tr></thead>
+      <tbody>${requests.map((r) => `<tr>
+        <td><strong>${esc(r.displayName)}</strong><div class="hint">${esc(r.email)}</div></td>
+        <td>${r.status === 'pending' ? '<span class="badge pending">รออนุมัติ</span>' : '<span class="badge">รอยืนยันอีเมล</span>'}</td>
+        <td class="hint">${esc(fmtDateTime(r.createdAt))}</td>
+        <td class="text-right whitespace-nowrap">
+          <button class="btn btn-sm btn-primary" data-approve="${esc(r.id)}">${icon('check')}อนุมัติ</button>
+          <button class="btn btn-sm btn-ghost" data-reject="${esc(r.id)}">${icon('x')}ปฏิเสธ</button></td></tr>`).join('')}</tbody></table></div>` : '';
+    renderIcons(el.querySelector('#requests'));
+  };
+  el.querySelector('#requests').addEventListener('click', async (e) => {
+    const ap = e.target.closest('[data-approve]');
+    const rj = e.target.closest('[data-reject]');
+    const btn = ap || rj;
+    if (!btn) return;
+    const r = requests.find((x) => x.id === (ap?.dataset.approve || rj?.dataset.reject));
+    if (rj && !(await confirmDialog({ title: 'ปฏิเสธคำขอ', message: `ปฏิเสธคำขอของ ${r.displayName} (${r.email})?`, confirmText: 'ปฏิเสธ', danger: true }))) return;
+    await withBusy(btn, async () => {
+      try {
+        await call('decideJoinRequest', { id: r.id, approve: !!ap });
+        requests = requests.filter((x) => x.id !== r.id);
+        drawRequests();
+        toast(ap ? `อนุมัติ ${r.displayName} แล้ว` : 'ปฏิเสธคำขอแล้ว', 'success');
+      } catch (err) { toast(err.thai, 'error'); }
+    });
+  });
+
   const unsubs = [
+    poll(() => call('listJoinRequests'), (rows) => { requests = rows; drawRequests(); }, { interval: 30_000 }),
     watchUsers(ctx.companyId, (rows) => { users = rows; drawUsers(); }, () => toast('โหลดผู้ใช้ไม่สำเร็จ', 'error')),
     poll(async () => (await call('listInvites')).invites, (rows) => { invites = rows; drawInvites(); }, { interval: 60_000 }),
   ];
@@ -121,6 +221,7 @@ export function render(el, ctx) {
           <div class="field"><label for="i-uses">ใช้ได้ (ครั้ง)</label><input id="i-uses" name="maxUses" type="number" class="input" min="1" max="500" value="1"></div>
           <div class="field"><label for="i-days">อายุ (วัน)</label><input id="i-days" name="expiresInDays" type="number" class="input" min="1" max="30" value="7"></div>
         </div>
+        <p class="hint" style="margin:0">ต้องการลิงก์ที่ไม่หมดอายุสำหรับทั้งบริษัท? ใช้ "ลิงก์เข้าร่วมบริษัท" ด้านบนของหน้านี้แทน</p>
         <div id="inv-result" hidden class="glass card stack" style="gap:.6rem"></div>
       </form>`,
       footer: `<button class="btn" data-close>ปิด</button><button class="btn btn-primary" type="submit" form="inv-form">สร้างคำเชิญ</button>`,

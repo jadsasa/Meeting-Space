@@ -135,6 +135,33 @@ export function inviteEmail({ companyName, inviterName, roleText, link, code, ex
   };
 }
 
+export function joinVerifyEmail({ companyName, name, link, hours }) {
+  return {
+    subject: `ยืนยันอีเมลเพื่อเข้าร่วม ${companyName} — ระบบจองห้องประชุม`,
+    ...simpleEmail('ยืนยันอีเมลของคุณ', [
+      `สวัสดี ${name}`,
+      `กดปุ่มด้านล่างเพื่อยืนยันอีเมลและเข้าร่วมระบบจองห้องประชุมของ ${companyName} ทันที`,
+      `ลิงก์ใช้ได้ ${hours} ชั่วโมงและใช้ได้ครั้งเดียว ถ้าคุณไม่ได้สมัคร ไม่ต้องทำอะไร`,
+    ], { label: 'ยืนยันและเข้าร่วม', link }, 'checked--v1'),
+  };
+}
+
+export function joinRequestAdminEmail({ companyName, name, email, link }) {
+  return {
+    subject: `มีคำขอเข้าร่วม ${companyName} จาก ${name}`,
+    ...simpleEmail('มีคำขอเข้าร่วมบริษัท', [
+      `${name} (${email}) ขอเข้าใช้ระบบจองห้องประชุมของ ${companyName} ผ่านลิงก์เข้าร่วม`,
+      'ตรวจว่าเป็นพนักงานจริง แล้วกดอนุมัติหรือปฏิเสธที่หน้า "ผู้ใช้งาน"',
+    ], { label: 'ดูคำขอ', link }, 'add-user-male'),
+  };
+}
+
+export function joinDecisionEmail({ companyName, name, approved, link }) {
+  return approved
+    ? { subject: `เข้าร่วม ${companyName} เรียบร้อย — ระบบจองห้องประชุม`, ...simpleEmail('คำขอได้รับการอนุมัติแล้ว', [`สวัสดี ${name}`, `ตอนนี้คุณเข้าใช้ระบบจองห้องประชุมของ ${companyName} ได้แล้ว`], { label: 'เข้าใช้งาน', link }, 'checked--v1') }
+    : { subject: `คำขอเข้าร่วม ${companyName} ไม่ได้รับการอนุมัติ`, ...simpleEmail('คำขอไม่ได้รับการอนุมัติ', [`สวัสดี ${name}`, `ผู้ดูแลระบบของ ${companyName} ไม่ได้อนุมัติคำขอเข้าร่วม หากคิดว่าเป็นความผิดพลาด กรุณาติดต่อผู้ดูแลระบบของบริษัท`], null, 'cancel') };
+}
+
 export function backupEmail({ companyName, dateText, counts }) {
   return {
     subject: `สำรองข้อมูลรายสัปดาห์ — ${companyName} (${dateText})`,

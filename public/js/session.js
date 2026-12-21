@@ -1,5 +1,5 @@
 // จัดการ session: ตรวจล็อกอินกับ Worker, โหลดบริษัท/ผู้ใช้/ตั้งค่า, ตรวจการเปลี่ยนบทบาท/ถูกระงับเป็นรอบ
-import { auth } from './api.js';
+import { auth, call } from './api.js';
 
 export const SLOT_MINUTES = 30;
 
@@ -11,6 +11,16 @@ export async function currentUser() {
     if (err.http === 401) return null;
     throw err;
   }
+}
+
+/** ผู้ที่ล็อกอินแล้วแต่ยังไม่อยู่บริษัทไหน: ไปหน้าเข้าร่วม (ถ้ามีคำขอค้าง/มาจากลิงก์) หรือหน้าสร้างบริษัท */
+export async function nonMemberRoute(next = '') {
+  if (next.startsWith('/join')) return next;
+  try {
+    const r = await call('myJoinRequest');
+    if (r.status === 'pending' || r.status === 'verifying') return '/join';
+  } catch { /* ไปหน้าสร้างบริษัท */ }
+  return '/signup?step=company';
 }
 
 export async function logout() {
@@ -26,7 +36,7 @@ const goLogin = () => location.replace(`/?next=${encodeURIComponent(location.pat
 export async function requireSession() {
   const me = await currentUser();
   if (!me) { goLogin(); throw new Error('redirect'); }
-  if (!me.member) { location.replace('/signup?step=company'); throw new Error('redirect'); }
+  if (!me.member) { location.replace(await nonMemberRoute()); throw new Error('redirect'); }
   if (!me.member.active) { await auth.logout().catch(() => {}); goLogin(); throw new Error('redirect'); }
 
   const { company, member, account } = me;
