@@ -7,7 +7,7 @@
 // ยกเลิก/แก้ไข/ไม่อนุมัติ ลบหรือย้ายช่องใน batch เดียวกับการแก้การจองเสมอ
 import { fail, str, idList, email as emailField, parseDate, id as idField } from '../http.js';
 import {
-  newId, now, isAdminRole, getSettings, auditStmt, requireMember, requireAdmin, toBooking, chunk, placeholders,
+  newId, now, isAdminRole, getSettings, auditStmt, requireMember, requireAdmin, requireApprover, toBooking, chunk, placeholders,
 } from '../db.js';
 import { slotStarts, validateWindow, expandRecurrence, deriveTimes, bkkParts, bkkDate, dateKey } from '../time.js';
 import { notifyBookingEvent } from '../notify.js';
@@ -346,7 +346,7 @@ export async function checkInBooking(ctx, data) {
 
 /** อนุมัติ / ไม่อนุมัติ (ไม่อนุมัติ = คืนช่องเวลา) */
 export async function approveBooking(ctx, data) {
-  const actor = requireAdmin(ctx);
+  const actor = requireApprover(ctx);
   const db = ctx.db;
   const bookingId = idField(data.bookingId, 'การจอง');
   const approve = data.approve === true;
@@ -407,13 +407,13 @@ export async function listMyBookings(ctx) {
 }
 
 export async function listPending(ctx) {
-  const m = requireAdmin(ctx);
+  const m = requireApprover(ctx);
   const { results } = await ctx.db.prepare(`SELECT * FROM bookings WHERE company_id = ? AND status = 'pending' ORDER BY start LIMIT 300`).bind(m.companyId).all();
   return { bookings: results.map(toBooking) };
 }
 
 export async function countPending(ctx) {
-  const m = requireAdmin(ctx);
+  const m = requireApprover(ctx);
   const r = await ctx.db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE company_id = ? AND status = 'pending'`).bind(m.companyId).first();
   return { count: r.n };
 }

@@ -20,7 +20,8 @@ export function render(el, ctx) {
   </section>
   <section class="glass card fade-in-up">
     <div class="card-header">
-      <div><h2 class="h2">ผู้ใช้งาน</h2><p class="hint" id="user-count"></p></div>
+      <div><h2 class="h2">ผู้ใช้งาน</h2><p class="hint" id="user-count"></p>
+        <p class="hint" style="margin:0">ผู้อนุมัติ = อนุมัติการจองได้อย่างเดียว (แก้ห้อง/อุปกรณ์/ผู้ใช้ไม่ได้)</p></div>
       <div class="row">
         <input type="search" class="input" id="search" placeholder="ค้นหาชื่อหรืออีเมล" style="width:220px" aria-label="ค้นหาผู้ใช้">
         <button class="btn" id="import">${icon('file-spreadsheet')}นำเข้าจาก Excel</button>
@@ -42,13 +43,14 @@ export function render(el, ctx) {
       <thead><tr><th>ชื่อ</th><th>บทบาท</th><th>สถานะ</th><th>เข้าร่วมเมื่อ</th><th></th></tr></thead>
       <tbody>${rows.map((u) => {
         const self = u.id === ctx.user.uid;
-        const canManage = !self && u.role !== 'company' && (ctx.isOwner || u.role === 'user');
+        const canManage = !self && u.role !== 'company' && (ctx.isOwner || u.role === 'user' || u.role === 'approver');
         return `<tr style="${u.active ? '' : 'opacity:.55'}">
           <td><div class="row" style="gap:.6rem;flex-wrap:nowrap"><span class="avatar" style="width:32px;height:32px;font-size:.8rem">${esc(initials(u.displayName).toUpperCase())}</span>
             <div><strong>${esc(u.displayName)}</strong>${self ? ' <span class="hint">(คุณ)</span>' : ''}<div class="hint">${esc(u.email)}</div></div></div></td>
-          <td>${canManage && ctx.isOwner ? `<select class="input" style="min-height:34px;width:auto" data-role="${u.id}" aria-label="บทบาทของ ${esc(u.displayName)}">
+          <td>${canManage ? `<select class="input" style="min-height:34px;width:auto" data-role="${u.id}" aria-label="บทบาทของ ${esc(u.displayName)}">
               <option value="user" ${u.role === 'user' ? 'selected' : ''}>${ROLE_TEXT.user}</option>
-              <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>${ROLE_TEXT.admin}</option></select>` : esc(ROLE_TEXT[u.role])}</td>
+              <option value="approver" ${u.role === 'approver' ? 'selected' : ''}>${ROLE_TEXT.approver}</option>
+              ${ctx.isOwner ? `<option value="admin" ${u.role === 'admin' ? 'selected' : ''}>${ROLE_TEXT.admin}</option>` : ''}</select>` : esc(ROLE_TEXT[u.role])}</td>
           <td>${u.active ? '<span class="badge free">ใช้งาน</span>' : '<span class="badge cancelled">ระงับ</span>'}</td>
           <td class="hint">${u.createdAt ? esc(fmtDateTime(u.createdAt)) : '-'}</td>
           <td class="text-right">${canManage ? `<button class="btn btn-sm ${u.active ? 'btn-ghost' : ''}" data-active="${u.id}">${u.active ? `${icon('ban')}ระงับ` : `${icon('rotate-ccw')}เปิดใช้`}</button>` : ''}</td>
@@ -173,7 +175,12 @@ export function render(el, ctx) {
     const sel = e.target.closest('[data-role]');
     if (!sel) return;
     const u = users.find((x) => x.id === sel.dataset.role);
-    const ok = await confirmDialog({ message: `เปลี่ยนบทบาทของ ${u.displayName} เป็น "${ROLE_TEXT[sel.value]}"?`, confirmText: 'เปลี่ยนบทบาท' });
+    const ROLE_HELP = {
+      approver: 'อนุมัติ/ปฏิเสธการจองได้ และได้รับอีเมลเมื่อมีการจองรออนุมัติ แต่แก้ห้อง อุปกรณ์ ผู้ใช้ และกฎการจองไม่ได้',
+      admin: 'จัดการได้ทุกอย่าง: ห้อง อุปกรณ์ ผู้ใช้ กฎการจอง และอนุมัติการจอง',
+      user: 'จองห้องได้อย่างเดียว',
+    };
+    const ok = await confirmDialog({ message: `เปลี่ยนบทบาทของ ${u.displayName} เป็น "${ROLE_TEXT[sel.value]}"?\n${ROLE_HELP[sel.value]}`, confirmText: 'เปลี่ยนบทบาท' });
     if (!ok) { sel.value = u.role; return; }
     try {
       await call('updateMember', { uid: u.id, role: sel.value });
@@ -218,7 +225,7 @@ export function render(el, ctx) {
         <div class="field"><label for="i-email">อีเมลผู้ถูกเชิญ</label><input id="i-email" name="email" type="email" class="input" required placeholder="name@company.com">
           <span class="hint">คำเชิญใช้ได้เฉพาะอีเมลนี้ ไม่มีวันหมดอายุ และเข้าร่วมได้ทันทีโดยไม่ต้องรออนุมัติ</span></div>
         <div class="field"><label for="i-role">บทบาท</label><select id="i-role" name="role" class="input">
-          <option value="user">${ROLE_TEXT.user}</option>${ctx.isOwner ? `<option value="admin">${ROLE_TEXT.admin}</option>` : ''}</select></div>
+          <option value="user">${ROLE_TEXT.user}</option><option value="approver">${ROLE_TEXT.approver} (อนุมัติการจองได้อย่างเดียว)</option>${ctx.isOwner ? `<option value="admin">${ROLE_TEXT.admin}</option>` : ''}</select></div>
         <p class="hint" style="margin:0">เชิญพนักงานทั่วไปทั้งบริษัท? ส่ง "ลิงก์เข้าร่วมบริษัท" ด้านบนครั้งเดียวสะดวกกว่า</p>
         <div id="inv-result" hidden class="glass card stack" style="gap:.6rem"></div>
       </form>`,
@@ -265,7 +272,8 @@ export function rowsToInvites(rows) {
     const vals = cells.map((c) => String(c ?? '').trim()).filter(Boolean);
     const email = vals.find((v) => EMAIL_RE.test(v));
     if (!email) continue;
-    const role = vals.some((v) => /^(admin|ผู้ดูแล(ระบบ)?)$/i.test(v)) ? 'admin' : 'user';
+    const role = vals.some((v) => /^(admin|ผู้ดูแล(ระบบ)?)$/i.test(v)) ? 'admin'
+      : vals.some((v) => /^(approver|ผู้อนุมัติ)$/i.test(v)) ? 'approver' : 'user';
     out.push({ email: email.toLowerCase(), role });
   }
   return out;
@@ -307,7 +315,7 @@ async function openImport(ctx) {
     title: 'นำเข้ารายชื่อพนักงาน',
     wide: true,
     body: `<form id="imp-form" class="stack">
-      <p class="hint" style="margin:0">ใช้ไฟล์ Excel (.xlsx) หรือ CSV ที่มีคอลัมน์อีเมล ถ้าต้องการให้เป็นผู้ดูแลระบบ ใส่คำว่า <code>admin</code> ในคอลัมน์บทบาท
+      <p class="hint" style="margin:0">ใช้ไฟล์ Excel (.xlsx) หรือ CSV ที่มีคอลัมน์อีเมล ถ้าต้องการให้เป็นผู้ดูแลระบบ ใส่คำว่า <code>admin</code> หรือ <code>approver</code> (ผู้อนุมัติ) ในคอลัมน์บทบาท
         — <button type="button" class="btn btn-sm btn-ghost" data-template>${icon('download')}ดาวน์โหลดไฟล์ตัวอย่าง</button></p>
       <div class="field"><label for="imp-file">เลือกไฟล์</label><input id="imp-file" type="file" class="input" accept=".xlsx,.csv,.txt"></div>
       <div class="field"><label for="imp-text">หรือวางรายชื่อ (บรรทัดละคน: อีเมล,บทบาท)</label>

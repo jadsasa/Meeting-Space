@@ -1,5 +1,5 @@
 // ตัวช่วย D1: id, เวลา, แปลงแถว → อ็อบเจกต์ camelCase, audit log
-import { DEFAULT_SETTINGS, ADMIN_ROLES } from './config.js';
+import { DEFAULT_SETTINGS, ADMIN_ROLES, APPROVER_ROLES } from './config.js';
 import { fail } from './http.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -17,6 +17,7 @@ export function inviteCode(length = 10) {
 
 export const now = () => Date.now();
 export const isAdminRole = (role) => ADMIN_ROLES.includes(role);
+export const isApproverRole = (role) => APPROVER_ROLES.includes(role);
 
 const parseJson = (v, fallback) => {
   if (v === null || v === undefined || v === '') return fallback;
@@ -106,6 +107,12 @@ export function requireMember(ctx) {
 export function requireAdmin(ctx) {
   const m = requireMember(ctx);
   if (!isAdminRole(m.role)) fail('permission-denied', 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น');
+  return m;
+}
+
+export function requireApprover(ctx) {
+  const m = requireMember(ctx);
+  if (!isApproverRole(m.role)) fail('permission-denied', 'เฉพาะผู้อนุมัติหรือผู้ดูแลระบบเท่านั้น');
   return m;
 }
 

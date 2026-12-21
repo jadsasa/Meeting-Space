@@ -31,7 +31,7 @@ const goLogin = () => location.replace(`/?next=${encodeURIComponent(location.pat
 
 /**
  * ใช้ในหน้าที่ต้องล็อกอินและเป็นสมาชิกบริษัท
- * @returns {Promise<{user, companyId, role, isAdmin, isOwner, company, profile, settings}>}
+ * @returns {Promise<{user, companyId, role, isAdmin, isApprover, isOwner, company, profile, settings}>}
  */
 export async function requireSession() {
   const me = await currentUser();
@@ -45,6 +45,7 @@ export async function requireSession() {
     companyId: member.companyId,
     role: member.role,
     isAdmin: member.role === 'admin' || member.role === 'company',
+    isApprover: ['admin', 'company', 'approver'].includes(member.role), // อนุมัติการจองได้
     isOwner: member.role === 'company',
     company,
     profile: member,

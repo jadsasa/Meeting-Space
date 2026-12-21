@@ -51,7 +51,7 @@ export async function registerCompany(ctx, data) {
 
 export async function createInvite(ctx, data) {
   const actor = requireAdmin(ctx);
-  const role = data.role === 'admin' ? 'admin' : 'user';
+  const role = ['admin', 'approver'].includes(data.role) ? data.role : 'user';
   if (role === 'admin' && actor.role !== 'company') fail('permission-denied', 'เฉพาะเจ้าของบริษัทที่เชิญผู้ดูแลระบบได้');
   const target = emailField(data.email, 'อีเมลผู้ถูกเชิญ');
   const maxUses = target ? 1 : int(data.maxUses, 'จำนวนครั้งที่ใช้ได้', { min: 1, max: 500, fallback: 1 });
@@ -96,7 +96,8 @@ export async function createInvites(ctx, data) {
     const raw = String(row?.email ?? '').trim();
     let mail = '';
     try { mail = emailField(raw, 'อีเมล', true); } catch { results.push({ email: raw, status: 'invalid', message: 'อีเมลไม่ถูกต้อง' }); continue; }
-    const role = String(row?.role ?? '').trim().toLowerCase() === 'admin' ? 'admin' : 'user';
+    const rr = String(row?.role ?? '').trim().toLowerCase();
+    const role = rr === 'admin' ? 'admin' : rr === 'approver' ? 'approver' : 'user';
     if (seen.has(mail)) { results.push({ email: mail, role, status: 'duplicate', message: 'ซ้ำในไฟล์' }); continue; }
     seen.add(mail);
     if (role === 'admin' && actor.role !== 'company') { results.push({ email: mail, role, status: 'forbidden', message: 'เฉพาะเจ้าของบริษัทที่เชิญผู้ดูแลระบบได้' }); continue; }
@@ -228,7 +229,7 @@ export async function updateMember(ctx, data) {
     if (target.role === 'admin' && actor.role !== 'company') fail('permission-denied', 'เฉพาะเจ้าของบริษัทที่แก้ไขผู้ดูแลระบบได้');
   }
   if (wantsRole) {
-    if (!['admin', 'user'].includes(data.role)) fail('invalid-argument', 'บทบาทไม่ถูกต้อง');
+    if (!['admin', 'approver', 'user'].includes(data.role)) fail('invalid-argument', 'บทบาทไม่ถูกต้อง');
     if (data.role === 'admin' && actor.role !== 'company') fail('permission-denied', 'เฉพาะเจ้าของบริษัทที่แต่งตั้งผู้ดูแลระบบได้');
     sets.push('role = ?'); vals.push(data.role); detail.role = data.role;
   }
@@ -237,7 +238,7 @@ export async function updateMember(ctx, data) {
     if (active && !target.active) {
       const company = await getCompany(db, actor.companyId);
       const { n } = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE company_id = ? AND active = 1').bind(actor.companyId).first();
-      if (n >= planOf(company.plan).maxUsers) fail('resource-exhausted', 'จำนวนผู้ใช้ครบตามแพ็กเกจแล้ว');
+      if (n >= planOf(company.plan).maxUsers) fail('resource-exhausted', 'จำนวนผู้ใช้ครบจำนวนสูงสุดของระบบแล้ว');
     }
     sets.push('active = ?'); vals.push(active ? 1 : 0); detail.active = active;
     if (!active) stmts.push(db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(uid)); // ออกจากระบบทันที

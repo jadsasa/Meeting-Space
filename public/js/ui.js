@@ -143,4 +143,4 @@ export const STATUS_TEXT = {
   completed: 'เสร็จสิ้น',
 };
 export const statusBadge = (s) => `<span class="badge ${esc(s)}">${esc(STATUS_TEXT[s] || s)}</span>`;
-export const ROLE_TEXT = { company: 'เจ้าของบริษัท', admin: 'ผู้ดูแลระบบ', user: 'ผู้ใช้งาน' };
+export const ROLE_TEXT = { company: 'เจ้าของบริษัท', admin: 'ผู้ดูแลระบบ', approver: 'ผู้อนุมัติ', user: 'ผู้ใช้งาน' };

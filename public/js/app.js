@@ -18,7 +18,7 @@ const ROUTES = [
   { path: '/calendar', title: 'ปฏิทินห้องประชุม', icon: 'calendar-days', group: 'ทั่วไป', load: () => import('./views/calendar.js') },
   { path: '/my-bookings', title: 'การจองของฉัน', icon: 'calendar-check', group: 'ทั่วไป', load: () => import('./views/my-bookings.js') },
   { path: '/profile', title: 'โปรไฟล์ของฉัน', icon: 'user-cog', group: 'ทั่วไป', load: () => import('./views/profile.js') },
-  { path: '/admin/approvals', title: 'อนุมัติการจอง', icon: 'inbox', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], badge: 'pending', load: () => import('./views/admin-approvals.js') },
+  { path: '/admin/approvals', title: 'อนุมัติการจอง', icon: 'inbox', group: 'งานอนุมัติ', roles: ['admin', 'company', 'approver'], badge: 'pending', load: () => import('./views/admin-approvals.js') },
   { path: '/admin/rooms', title: 'ห้องประชุม', icon: 'door-open', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-rooms.js') },
   { path: '/admin/equipment', title: 'อุปกรณ์', icon: 'monitor', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-equipment.js') },
   { path: '/admin/users', title: 'ผู้ใช้งาน', icon: 'users', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-users.js') },
@@ -118,7 +118,7 @@ ctx.setBadge = (key, n) => {
 ctx.navigate = (path) => { location.hash = `#${path}`; };
 
 // จำนวนรายการรออนุมัติบนเมนู (Admin)
-if (ctx.isAdmin) {
+if (ctx.isApprover) {
   poll(async () => (await call('countPending')).count, (n) => ctx.setBadge('pending', n), { interval: 45_000 });
 }
 

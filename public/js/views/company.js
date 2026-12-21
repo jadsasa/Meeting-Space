@@ -40,7 +40,7 @@ export async function render(el, ctx) {
   renderIcons(el);
 
   const unsub = watchUsers(ctx.companyId, (rows) => {
-    const admins = rows.filter((u) => u.role !== 'user' && u.active);
+    const admins = rows.filter((u) => (u.role === 'admin' || u.role === 'company') && u.active);
     el.querySelector('#admins').innerHTML = admins.map((u) => `<div class="row" style="justify-content:space-between"><span>${esc(u.displayName)} <span class="hint">${esc(u.email)}</span></span><span class="chip">${esc(ROLE_TEXT[u.role])}</span></div>`).join('')
       + '<p class="hint" style="margin:0">แต่งตั้งผู้ดูแลระบบได้โดยเปลี่ยนบทบาทในหน้า "ผู้ใช้งาน" หรือสร้างคำเชิญแบบผู้ดูแลระบบ</p>';
   });

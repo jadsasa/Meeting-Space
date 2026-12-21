@@ -60,3 +60,5 @@ export const LIMITS = Object.freeze({ label: 'ระบบ', maxRooms: 200, maxU
 export const PLANS = Object.freeze({ free: LIMITS, pro: LIMITS, enterprise: LIMITS });
 export const DEFAULT_PLAN = 'free';
 export const ADMIN_ROLES = Object.freeze(['company', 'admin']);
+/** อนุมัติ/ปฏิเสธการจองได้: ผู้ดูแลระบบ + ผู้อนุมัติ (ผู้อนุมัติจัดการห้อง/อุปกรณ์/ผู้ใช้/กฎไม่ได้) */
+export const APPROVER_ROLES = Object.freeze(['company', 'admin', 'approver']);

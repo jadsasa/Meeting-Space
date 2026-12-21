@@ -122,7 +122,7 @@ export async function render(el, ctx) {
     },
     eventClick: (info) => {
       const b = bookings.find((x) => x.id === info.event.id);
-      if (b) openBookingDetail(ctx, b, { rooms, equipment, users, onApprove: ctx.isAdmin ? approveFlow : undefined });
+      if (b) openBookingDetail(ctx, b, { rooms, equipment, users, onApprove: ctx.isApprover ? approveFlow : undefined });
     },
     eventDidMount: (info) => {
       const b = info.event.extendedProps;

@@ -248,7 +248,7 @@ export async function notifyBookingEvent(env, type, companyId, bookings, actor =
   if (type === 'pending') {
     let n = await dispatch(env, 'pending', bookings, [booker], meta);
     if (settings.notifyAdminsOnPending) {
-      const { results } = await db.prepare("SELECT email, account_id FROM members WHERE company_id = ? AND active = 1 AND role IN ('admin','company')")
+      const { results } = await db.prepare("SELECT email, account_id FROM members WHERE company_id = ? AND active = 1 AND role IN ('admin','approver','company')")
         .bind(companyId).all();
       const admins = results.filter((a) => a.account_id !== b.userId).map((a) => ({ email: a.email }));
       if (admins.length) n += await dispatch(env, 'pendingAdmin', bookings, admins, meta);

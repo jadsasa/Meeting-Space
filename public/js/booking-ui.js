@@ -258,7 +258,7 @@ export function openBookingDetail(ctx, booking, { rooms, equipment, users, onApp
     title: b.title,
     body: `<dl class="stack" style="gap:.7rem;margin:0">${rows.map(([k, v]) => `<div class="grid" style="grid-template-columns:120px 1fr;gap:.5rem"><dt class="muted">${k}</dt><dd style="margin:0">${v}</dd></div>`).join('')}</dl>`,
     footer: [
-      ctx.isAdmin && b.status === 'pending' && onApprove ? `<button class="btn btn-danger" data-act="reject">${icon('circle-x')}ไม่อนุมัติ</button><button class="btn btn-success" data-act="approve">${icon('circle-check')}อนุมัติ</button>` : '',
+      ctx.isApprover && b.status === 'pending' && onApprove ? `<button class="btn btn-danger" data-act="reject">${icon('circle-x')}ไม่อนุมัติ</button><button class="btn btn-success" data-act="approve">${icon('circle-check')}อนุมัติ</button>` : '',
       canCheckIn ? `<button class="btn btn-success" data-act="checkin">${icon('check')}Check-in</button>` : '',
       canModify ? `<button class="btn btn-ghost" data-act="cancel">${icon('trash-2')}ยกเลิกการจอง</button>` : '',
       canEdit ? `<button class="btn" data-act="edit">${icon('pencil')}แก้ไข</button>` : '',
