@@ -129,7 +129,7 @@ export function inviteEmail({ companyName, inviterName, roleText, link, code, ex
     subject,
     ...simpleEmail(`คุณได้รับเชิญเข้าร่วม ${companyName}`, [
       `${inviterName || 'ผู้ดูแลระบบ'} เชิญคุณเข้าใช้ระบบจองห้องประชุมของ ${companyName} ในบทบาท ${roleText}`,
-      `โค้ดเชิญ: ${code}\nใช้ได้ถึง ${expiresText}`,
+      expiresText ? `โค้ดเชิญ: ${code}\nใช้ได้ถึง ${expiresText}` : `โค้ดเชิญ: ${code}\nใช้ได้ครั้งเดียวสำหรับอีเมลนี้`,
       'กดปุ่มด้านล่างเพื่อสมัครบัญชีและเข้าร่วมบริษัท',
     ], { label: 'เข้าร่วมบริษัท', link }, 'new-post'),
   };

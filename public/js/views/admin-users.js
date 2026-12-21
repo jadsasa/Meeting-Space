@@ -15,8 +15,7 @@ export function render(el, ctx) {
     <div id="requests"></div>
   </section>
   <section class="glass card fade-in-up">
-    <div class="card-header"><div><h2 class="h2">ลิงก์เข้าร่วมบริษัท</h2><p class="hint">ส่งครั้งเดียว ใช้ได้ตลอด ไม่ต้องสร้างโค้ดเชิญใหม่ทุกเดือน</p></div>
-      <label class="row" style="gap:.5rem;cursor:pointer;flex-wrap:nowrap"><input type="checkbox" id="join-on" style="width:20px;height:20px"> <span>เปิดใช้งาน</span></label></div>
+    <div class="card-header"><div><h2 class="h2">ลิงก์เข้าร่วมบริษัท</h2><p class="hint">ส่งครั้งเดียว ใช้ได้ตลอด ไม่มีวันหมดอายุ</p></div></div>
     <div id="join-box" class="stack"><p class="hint">กำลังโหลด…</p></div>
   </section>
   <section class="glass card fade-in-up">
@@ -30,8 +29,8 @@ export function render(el, ctx) {
     </div>
     <div id="users"></div>
   </section>
-  <section class="glass card fade-in-up d1">
-    <div class="card-header"><h2 class="h2">คำเชิญ</h2></div>
+  <section class="glass card fade-in-up d1" id="invite-card" hidden>
+    <div class="card-header"><div><h2 class="h2">คำเชิญที่ยังไม่ได้ใช้</h2><p class="hint">คำเชิญไม่มีวันหมดอายุ ใช้ได้จนกว่าผู้ถูกเชิญจะเข้าร่วม หรือกด "ลบ"</p></div></div>
     <div id="invites"></div>
   </section>`;
 
@@ -59,20 +58,15 @@ export function render(el, ctx) {
   };
 
   const drawInvites = () => {
-    const now = Date.now();
-    const rows = invites.filter((i) => !i.revoked && i.uses < i.maxUses && i.expiresAt > now);
-    el.querySelector('#invites').innerHTML = rows.length ? `<div class="table-wrap"><table class="table">
-      <thead><tr><th>โค้ด</th><th>สำหรับ</th><th>บทบาท</th><th>ใช้แล้ว</th><th>หมดอายุ</th><th></th></tr></thead>
-      <tbody>${rows.map((i) => `<tr>
-        <td><code style="font-size:1rem;letter-spacing:.1em">${esc(i.code)}</code></td>
-        <td>${esc(i.email || 'ใครก็ได้ที่มีโค้ด')}</td>
-        <td>${esc(ROLE_TEXT[i.role])}</td>
-        <td>${esc(i.uses)}/${esc(i.maxUses)}</td>
-        <td class="hint">${esc(fmtDateTime(i.expiresAt))}</td>
-        <td class="text-right whitespace-nowrap">
-          <button class="btn btn-sm btn-ghost btn-icon" data-copy="${esc(i.code)}" aria-label="คัดลอกลิงก์เชิญ" title="คัดลอกลิงก์">${icon('link')}</button>
-          <button class="btn btn-sm btn-ghost btn-icon" data-revoke="${esc(i.code)}" aria-label="ยกเลิกคำเชิญ" title="ยกเลิก">${icon('trash-2')}</button>
-        </td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">ไม่มีคำเชิญที่ยังใช้ได้</p>';
+    const rows = invites.filter((i) => !i.revoked && i.uses < i.maxUses);
+    el.querySelector('#invite-card').hidden = !rows.length;
+    el.querySelector('#invites').innerHTML = rows.length ? `<ul class="inv-list">${rows.map((i) => `<li class="inv-item">
+        <div class="inv-main"><strong>${esc(i.email || 'ใครก็ได้ที่มีโค้ด')}</strong>
+          <span class="hint">${esc(ROLE_TEXT[i.role])} · โค้ด <code>${esc(i.code)}</code>${i.createdAt ? ` · สร้าง ${esc(fmtDateTime(i.createdAt))}` : ''}</span></div>
+        <div class="inv-actions">
+          <button class="btn btn-sm" data-copy="${esc(i.code)}">${icon('link')}คัดลอกลิงก์</button>
+          <button class="btn btn-sm btn-ghost" data-revoke="${esc(i.code)}" data-email="${esc(i.email || i.code)}">${icon('trash-2')}ลบ</button>
+        </div></li>`).join('')}</ul>` : '';
     renderIcons(el.querySelector('#invites'));
   };
 
@@ -80,18 +74,12 @@ export function render(el, ctx) {
   let join = null;
   const joinBox = el.querySelector('#join-box');
   const drawJoin = () => {
-    el.querySelector('#join-on').checked = join.enabled;
-    if (!join.enabled) {
-      joinBox.innerHTML = `<p class="muted" style="margin:0">เปิดใช้งานแล้วจะได้ลิงก์เดียวสำหรับทั้งบริษัท ปักหมุดในกลุ่ม LINE หรือพิมพ์ QR ติดไว้ได้เลย</p>
-        <ul class="hint" style="margin:0;padding-left:1.2rem;line-height:1.8"><li>อีเมลโดเมนบริษัท (เช่น @บริษัท.com): ยืนยันอีเมลแล้วเข้าได้ทันที</li><li>อีเมลอื่น: ส่งคำขอ ผู้ดูแลระบบกดอนุมัติครั้งเดียว</li></ul>`;
-      return;
-    }
     joinBox.innerHTML = `
-      <div class="grid gap-4" style="grid-template-columns:auto 1fr;align-items:start">
-        <div id="join-qr" style="width:132px;background:#fff;padding:.35rem;border-radius:12px" aria-label="QR Code ลิงก์เข้าร่วม"></div>
+      <div class="join-grid">
+        <div id="join-qr" class="join-qr" aria-label="QR Code ลิงก์เข้าร่วม"></div>
         <div class="stack" style="gap:.5rem;min-width:0">
           <div class="label">ลิงก์เข้าร่วม</div>
-          <div class="row" style="flex-wrap:nowrap"><input class="input" readonly value="${esc(join.link)}" aria-label="ลิงก์เข้าร่วม">
+          <div class="row join-row"><input class="input" readonly value="${esc(join.link)}" aria-label="ลิงก์เข้าร่วม">
             <button type="button" class="btn" data-join-copy>${icon('copy')}คัดลอก</button></div>
           <div class="row"><button type="button" class="btn btn-sm" data-join-print>${icon('printer')}พิมพ์ QR</button>
             <button type="button" class="btn btn-sm btn-ghost" data-join-regen>${icon('refresh-cw')}สร้างลิงก์ใหม่</button></div>
@@ -100,7 +88,7 @@ export function render(el, ctx) {
       </div>
       <form id="join-dom" class="field" style="margin:0">
         <label for="join-domains">โดเมนอีเมลบริษัท (เข้าร่วมได้ทันทีหลังยืนยันอีเมล)</label>
-        <div class="row" style="flex-wrap:nowrap"><input id="join-domains" class="input" placeholder="เช่น jjandm.com" value="${esc(join.domains.join(', '))}">
+        <div class="row join-row"><input id="join-domains" class="input" placeholder="เช่น jjandm.com" value="${esc(join.domains.join(', '))}">
           <button class="btn" type="submit">${icon('save')}บันทึก</button></div>
         <span class="hint">${join.domains.length ? `อีเมล ${join.domains.map((d) => `@${esc(d)}`).join(', ')} เข้าได้เอง · อีเมลอื่นต้องรออนุมัติ` : 'ยังไม่ได้ตั้ง: ทุกคนที่สมัครผ่านลิงก์ต้องรอผู้ดูแลระบบอนุมัติ'}${join.emailEnabled ? '' : ' · ⚠ ระบบอีเมลยังไม่พร้อม การยืนยันด้วยอีเมลจะใช้ไม่ได้'}</span>
       </form>`;
@@ -115,7 +103,6 @@ export function render(el, ctx) {
     try { join = await call('updateJoinSettings', data); drawJoin(); if (msg) toast(msg, 'success'); } catch (err) { toast(err.thai, 'error'); drawJoin(); }
   };
   call('getJoinSettings').then((r) => { join = r; drawJoin(); }).catch((err) => { joinBox.innerHTML = `<p class="hint">${esc(err.thai)}</p>`; });
-  el.querySelector('#join-on').addEventListener('change', (e) => saveJoin({ enabled: e.target.checked }, e.target.checked ? 'เปิดลิงก์เข้าร่วมแล้ว' : 'ปิดลิงก์เข้าร่วมแล้ว ลิงก์เดิมใช้ไม่ได้จนกว่าจะเปิดอีกครั้ง'));
   joinBox.addEventListener('submit', (e) => { e.preventDefault(); saveJoin({ domains: joinBox.querySelector('#join-domains').value }, 'บันทึกโดเมนแล้ว'); });
   joinBox.addEventListener('click', async (e) => {
     if (e.target.closest('[data-join-copy]')) copyText(join.link);
@@ -204,8 +191,13 @@ export function render(el, ctx) {
     const cp = e.target.closest('[data-copy]');
     const rv = e.target.closest('[data-revoke]');
     if (cp) copyText(`${location.origin}/join?code=${cp.dataset.copy}`);
-    if (rv && await confirmDialog({ message: `ยกเลิกคำเชิญ ${rv.dataset.revoke}?`, confirmText: 'ยกเลิกคำเชิญ', danger: true })) {
-      try { await call('revokeInvite', { code: rv.dataset.revoke }); toast('ยกเลิกคำเชิญแล้ว', 'success'); } catch (err) { toast(err.thai, 'error'); }
+    if (rv && await confirmDialog({ title: 'ลบคำเชิญ', message: `ลบคำเชิญของ ${rv.dataset.email}?\nลิงก์และโค้ดนี้จะใช้ไม่ได้ทันที`, confirmText: 'ลบคำเชิญ', danger: true })) {
+      try {
+        await call('revokeInvite', { code: rv.dataset.revoke });
+        invites = invites.filter((i) => i.code !== rv.dataset.revoke);
+        drawInvites();
+        toast('ลบคำเชิญแล้ว', 'success');
+      } catch (err) { toast(err.thai, 'error'); }
     }
   });
 
@@ -213,15 +205,11 @@ export function render(el, ctx) {
     const { el: m } = openModal({
       title: 'เชิญผู้ใช้เข้าบริษัท',
       body: `<form id="inv-form" class="stack">
-        <div class="field"><label for="i-email">อีเมลผู้ถูกเชิญ (ไม่บังคับ)</label><input id="i-email" name="email" type="email" class="input" placeholder="เว้นว่าง = ใครมีโค้ดก็ใช้ได้">
-          <span class="hint">ถ้าระบุอีเมล คำเชิญจะใช้ได้เฉพาะอีเมลนี้และใช้ได้ครั้งเดียว</span></div>
-        <div class="grid sm:grid-cols-3 gap-4">
-          <div class="field"><label for="i-role">บทบาท</label><select id="i-role" name="role" class="input">
-            <option value="user">${ROLE_TEXT.user}</option>${ctx.isOwner ? `<option value="admin">${ROLE_TEXT.admin}</option>` : ''}</select></div>
-          <div class="field"><label for="i-uses">ใช้ได้ (ครั้ง)</label><input id="i-uses" name="maxUses" type="number" class="input" min="1" max="500" value="1"></div>
-          <div class="field"><label for="i-days">อายุ (วัน)</label><input id="i-days" name="expiresInDays" type="number" class="input" min="1" max="30" value="7"></div>
-        </div>
-        <p class="hint" style="margin:0">ต้องการลิงก์ที่ไม่หมดอายุสำหรับทั้งบริษัท? ใช้ "ลิงก์เข้าร่วมบริษัท" ด้านบนของหน้านี้แทน</p>
+        <div class="field"><label for="i-email">อีเมลผู้ถูกเชิญ</label><input id="i-email" name="email" type="email" class="input" required placeholder="name@company.com">
+          <span class="hint">คำเชิญใช้ได้เฉพาะอีเมลนี้ ไม่มีวันหมดอายุ และเข้าร่วมได้ทันทีโดยไม่ต้องรออนุมัติ</span></div>
+        <div class="field"><label for="i-role">บทบาท</label><select id="i-role" name="role" class="input">
+          <option value="user">${ROLE_TEXT.user}</option>${ctx.isOwner ? `<option value="admin">${ROLE_TEXT.admin}</option>` : ''}</select></div>
+        <p class="hint" style="margin:0">เชิญพนักงานทั่วไปทั้งบริษัท? ส่ง "ลิงก์เข้าร่วมบริษัท" ด้านบนครั้งเดียวสะดวกกว่า</p>
         <div id="inv-result" hidden class="glass card stack" style="gap:.6rem"></div>
       </form>`,
       footer: `<button class="btn" data-close>ปิด</button><button class="btn btn-primary" type="submit" form="inv-form">สร้างคำเชิญ</button>`,
@@ -231,7 +219,9 @@ export function render(el, ctx) {
       const fd = new FormData(e.target);
       await withBusy(m.querySelector('[type=submit]'), async () => {
         try {
-          const res = await call('createInvite', { email: fd.get('email'), role: fd.get('role'), maxUses: Number(fd.get('maxUses')), expiresInDays: Number(fd.get('expiresInDays')) });
+          const mail = String(fd.get('email') || '').trim();
+          if (!mail) { toast('กรุณากรอกอีเมลผู้ถูกเชิญ', 'warning'); return; }
+          const res = await call('createInvite', { email: mail, role: fd.get('role') });
           const link = `${location.origin}/join?code=${res.code}`;
           const box = m.querySelector('#inv-result');
           box.hidden = false;
@@ -313,7 +303,6 @@ async function openImport(ctx) {
       <div class="field"><label for="imp-text">หรือวางรายชื่อ (บรรทัดละคน: อีเมล,บทบาท)</label>
         <textarea id="imp-text" class="input" rows="4" placeholder="somchai@company.co.th&#10;somsri@company.co.th,admin"></textarea></div>
       <div class="grid sm:grid-cols-2 gap-4">
-        <div class="field"><label for="imp-days">คำเชิญมีอายุ (วัน)</label><input id="imp-days" type="number" class="input" min="1" max="30" value="14"></div>
         <div class="field"><span class="label">ส่งอีเมลเชิญ</span>
           <label class="check"><input type="checkbox" id="imp-mail" ${cfg.email ? 'checked' : 'disabled'}> ส่งอีเมลเชิญให้ทุกคนอัตโนมัติ</label>
           ${cfg.email ? '' : '<span class="hint">ระบบอีเมลยังไม่ได้ตั้งค่า — ดาวน์โหลดรายการลิงก์เชิญไปส่งเองได้หลังนำเข้า</span>'}</div>
@@ -358,7 +347,6 @@ async function openImport(ctx) {
       try {
         const res = await call('createInvites', {
           invites: parsed,
-          expiresInDays: Number(m.querySelector('#imp-days').value || 14),
           sendEmail: m.querySelector('#imp-mail').checked,
         });
         showResult(m, res);

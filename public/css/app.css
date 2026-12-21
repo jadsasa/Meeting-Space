@@ -333,7 +333,8 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .nav a[aria-current='page'] { background: var(--primary); color: var(--primary-contrast); }
 .nav a[aria-current='page'] svg { opacity: 1; }
 .nav .count { margin-left: auto; font-size: 0.72rem; background: var(--warning); color: #fff; border-radius: 999px; padding: 0 0.45rem; }
-.main { min-width: 0; padding: 1.25rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; gap: 1.25rem; align-content: start; }
+.main { min-width: 0; padding: 1.25rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-content: start; }
+#view { min-width: 0; }
 .topbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.9rem; }
 .topbar .title { font-weight: 600; font-size: 1.1rem; }
 .avatar {
@@ -669,3 +670,22 @@ html[data-density="comfy"] .nav a { padding: .75rem .85rem; }
 .tp-row .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-sync { font-size: .78rem; color: var(--text-muted); margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .theme-panel .tp-foot { display: flex; align-items: center; gap: .5rem; }
+
+/* ---------- หน้าผู้ใช้งาน: ลิงก์เข้าร่วม / คำเชิญ ---------- */
+.join-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; }
+.join-qr { width: 132px; background: #fff; padding: .35rem; border-radius: 12px; }
+.join-row { flex-wrap: nowrap; min-width: 0; }
+.join-row .input { min-width: 0; flex: 1 1 auto; }
+.join-row .btn { flex: none; }
+@media (max-width: 560px) {
+  .join-grid { grid-template-columns: minmax(0, 1fr); }
+  .join-qr { justify-self: center; width: 160px; }
+}
+.inv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.inv-item { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; padding: .7rem .8rem; border: 1px solid var(--divider); border-radius: var(--radius-sm); }
+.inv-main { display: grid; gap: .15rem; flex: 1 1 220px; min-width: 0; }
+.inv-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-actions { display: flex; gap: .4rem; flex: none; margin-left: auto; }
+
+/* เว้นที่ด้านล่างไม่ให้ปุ่มจานสีลอยบังเนื้อหา */
+.main { padding-bottom: 5.5rem; }

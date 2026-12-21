@@ -112,7 +112,7 @@ async function checkCode() {
         info.innerHTML = `เข้าร่วม <strong>${esc(r.companyName)}</strong> ในฐานะผู้ใช้งาน<br><span class="hint">${r.hasDomains ? 'ใช้อีเมลบริษัท จะเข้าร่วมได้ทันทีหลังยืนยันอีเมล · อีเมลอื่นต้องรอผู้ดูแลระบบอนุมัติ' : 'ผู้ดูแลระบบจะได้รับคำขอและอนุมัติให้คุณ'}</span>`;
       } else {
         invite = await call('getInviteInfo', { code });
-        info.innerHTML = `คำเชิญเข้าร่วม <strong>${esc(invite.companyName)}</strong> ในฐานะ ${esc(ROLE_TEXT[invite.role])}<br><span class="hint">หมดอายุ ${esc(fmtDateTime(invite.expiresAt))}${invite.email ? ` · สำหรับ ${esc(invite.email)}` : ''}</span>`;
+        info.innerHTML = `คำเชิญเข้าร่วม <strong>${esc(invite.companyName)}</strong> ในฐานะ ${esc(ROLE_TEXT[invite.role])}<br><span class="hint">${invite.expiresAt < 253402300799000 ? `หมดอายุ ${esc(fmtDateTime(invite.expiresAt))}` : 'คำเชิญไม่มีวันหมดอายุ'}${invite.email ? ` · สำหรับ ${esc(invite.email)}` : ''}</span>`;
         if (invite.email && !me) form.email.value = invite.email;
       }
       account.hidden = false;

@@ -64,6 +64,7 @@ function joinStmts(db, req, role, decidedBy, actor) {
 export async function getJoinSettings(ctx) {
   const actor = requireAdmin(ctx);
   const c = await ctx.db.prepare('SELECT join_code, join_enabled, join_domains FROM companies WHERE id = ?').bind(actor.companyId).first();
+  if (!c.join_code || !c.join_enabled) return updateJoinSettings(ctx, {}); // สร้าง/เปิดลิงก์ให้อัตโนมัติ
   const { n } = await ctx.db.prepare("SELECT COUNT(*) AS n FROM join_requests WHERE company_id = ? AND status = 'pending'").bind(actor.companyId).first();
   return {
     enabled: !!c.join_enabled,
@@ -80,7 +81,7 @@ export async function updateJoinSettings(ctx, data) {
   const actor = requireAdmin(ctx);
   const db = ctx.db;
   const cur = await db.prepare('SELECT join_code, join_enabled, join_domains FROM companies WHERE id = ?').bind(actor.companyId).first();
-  const enabled = data.enabled === undefined ? !!cur.join_enabled : !!data.enabled;
+  const enabled = true; // ลิงก์เข้าร่วมเปิดตลอด (ปิดลิงก์เก่าด้วยการสร้างลิงก์ใหม่)
   const domains = data.domains === undefined ? domainsOf(cur.join_domains) : cleanDomains(data.domains);
   let code = cur.join_code;
   if (!code || data.regenerate) code = `J${inviteCode(11)}`;

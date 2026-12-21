@@ -57,10 +57,11 @@ test('cleanDomains: normalises and blocks public mail providers', () => {
   assert.throws(() => cleanDomains('not a domain'), /ไม่ถูกต้อง/);
 });
 
-test('admin enables permanent link; disabled link is rejected', async () => {
+test('new company gets a permanent join link automatically', async () => {
   let s = await owner.call('getJoinSettings');
-  assert.equal(s.enabled, false);
-  s = await owner.call('updateJoinSettings', { enabled: true, domains: 'jjandm.com' });
+  assert.equal(s.enabled, true);
+  assert.match(s.code, /^J[A-Z0-9]{11}$/);
+  s = await owner.call('updateJoinSettings', { enabled: false, domains: 'jjandm.com' });
   assert.equal(s.enabled, true);
   assert.match(s.code, /^J[A-Z0-9]{11}$/);
   assert.equal(s.link, `https://app.test/join?company=${s.code}`);
@@ -138,8 +139,19 @@ test('reject, cancel, regenerate invalidates old link, disabled link', async () 
   const s = await owner.call('updateJoinSettings', { regenerate: true });
   assert.notEqual(s.code, code);
   await assert.rejects(b.call('requestJoin', { code, displayName: 'บี บี' }), (e) => e.code === 'not-found');
-  await owner.call('updateJoinSettings', { enabled: false });
-  await assert.rejects(b.call('getJoinInfo', { code: s.code }), (e) => e.code === 'not-found');
+  assert.equal((await b.call('getJoinInfo', { code: s.code })).companyName, 'เจเจ แอนด์ เอ็ม'); // ปิดลิงก์ไม่ได้ ใช้การสร้างใหม่แทน
   const audit = JSON.stringify(await owner.call('listAudit', {}));
   assert.ok(audit.includes('company.joinLink') && audit.includes('join.request') && audit.includes('member.join'));
+});
+
+test('invites never expire; admin can delete them', async () => {
+  const inv = await owner.call('createInvite', { email: 'new@jjandm.com' });
+  const list = (await owner.call('listInvites')).invites;
+  const row = list.find((i) => i.code === inv.code);
+  assert.ok(row.expiresAt > Date.now() + 50 * 365 * 86_400_000, 'no practical expiry');
+  const guest = client('10.9.0.7');
+  assert.equal((await guest.call('getInviteInfo', { code: inv.code })).email, 'new@jjandm.com');
+  await owner.call('revokeInvite', { code: inv.code });
+  assert.ok(!(await owner.call('listInvites')).invites.some((i) => i.code === inv.code));
+  await assert.rejects(guest.call('getInviteInfo', { code: inv.code }), (e) => e.code === 'not-found');
 });

@@ -10,6 +10,8 @@ import { buildCompanyBackup } from '../backup.js';
 
 const planOf = (key) => PLANS[key] || PLANS[DEFAULT_PLAN];
 const ROLE_TEXT = { admin: 'ผู้ดูแลระบบ', user: 'ผู้ใช้งาน' };
+// คำเชิญไม่มีวันหมดอายุ: เก็บเป็นวันที่ไกลมากเพื่อให้ตรงกับ schema เดิม (expires_at NOT NULL)
+export const NO_EXPIRY = 253402300799000;
 const fmtExpire = (ms) => new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { timeZone: TIME_ZONE, dateStyle: 'long', timeStyle: 'short' }).format(new Date(ms));
 const appBase = (ctx) => (ctx.env.APP_URL || ctx.origin).replace(/\/$/, '');
 
@@ -20,7 +22,7 @@ async function queueInviteEmails(ctx, actor, items) {
   const messages = items.map((i) => ({
     to: i.email,
     idempotencyKey: `invite-${i.code}`,
-    ...inviteEmail({ companyName: company.name, inviterName: actor.name || actor.email, roleText: ROLE_TEXT[i.role], link: i.link, code: i.code, expiresText: fmtExpire(i.expiresAt) }),
+    ...inviteEmail({ companyName: company.name, inviterName: actor.name || actor.email, roleText: ROLE_TEXT[i.role], link: i.link, code: i.code, expiresText: i.expiresAt < NO_EXPIRY ? fmtExpire(i.expiresAt) : '' }),
   }));
   ctx.waitUntil(sendEmailBatch(ctx.env, messages).catch((err) => console.error('invite email', String(err))));
   return true;
@@ -37,8 +39,8 @@ export async function registerCompany(ctx, data) {
   const t = now();
   const actor = { uid: acc.uid, email: acc.email, name: displayName };
   await db.batch([
-    db.prepare(`INSERT INTO companies (id, name, owner_id, owner_email, plan, status, settings, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`).bind(id, companyName, acc.uid, acc.email, DEFAULT_PLAN, JSON.stringify(DEFAULT_SETTINGS), t, t),
+    db.prepare(`INSERT INTO companies (id, name, owner_id, owner_email, plan, status, settings, join_code, join_enabled, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'active', ?, ?, 1, ?, ?)`).bind(id, companyName, acc.uid, acc.email, DEFAULT_PLAN, JSON.stringify(DEFAULT_SETTINGS), `J${inviteCode(11)}`, t, t),
     db.prepare(`INSERT INTO members (account_id, company_id, email, display_name, role, active, created_at, updated_at)
       VALUES (?, ?, ?, ?, 'company', 1, ?, ?)`).bind(acc.uid, id, acc.email, displayName, t, t),
     db.prepare('UPDATE accounts SET display_name = ?, updated_at = ? WHERE id = ?').bind(displayName, t, acc.uid),
@@ -52,15 +54,14 @@ export async function createInvite(ctx, data) {
   const role = data.role === 'admin' ? 'admin' : 'user';
   if (role === 'admin' && actor.role !== 'company') fail('permission-denied', 'เฉพาะเจ้าของบริษัทที่เชิญผู้ดูแลระบบได้');
   const target = emailField(data.email, 'อีเมลผู้ถูกเชิญ');
-  const days = int(data.expiresInDays, 'อายุคำเชิญ', { min: 1, max: 30, fallback: 7 });
   const maxUses = target ? 1 : int(data.maxUses, 'จำนวนครั้งที่ใช้ได้', { min: 1, max: 500, fallback: 1 });
   const code = inviteCode();
-  const expiresAt = now() + days * 86_400_000;
+  const expiresAt = NO_EXPIRY;
   const db = ctx.db;
   await db.batch([
     db.prepare(`INSERT INTO invites (code, company_id, role, email, max_uses, uses, expires_at, revoked, created_by, created_by_email, created_at)
       VALUES (?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?)`).bind(code, actor.companyId, role, target, maxUses, expiresAt, actor.uid, actor.email, now()),
-    auditStmt(db, actor.companyId, actor, 'invite.create', `invites/${code}`, { role, email: target, maxUses, expiresInDays: days }),
+    auditStmt(db, actor.companyId, actor, 'invite.create', `invites/${code}`, { role, email: target, maxUses }),
   ]);
   const link = `${appBase(ctx)}/join?code=${code}`;
   const emailed = target && data.sendEmail !== false ? await queueInviteEmails(ctx, actor, [{ email: target, role, code, link, expiresAt }]) : false;
@@ -69,7 +70,7 @@ export async function createInvite(ctx, data) {
 
 /**
  * เชิญหลายคนพร้อมกัน (นำเข้าจาก Excel/CSV) — คำเชิญผูกกับอีเมล ใช้ได้ครั้งเดียว
- * data: { invites: [{ email, role }], expiresInDays, sendEmail }
+ * data: { invites: [{ email, role }], sendEmail }
  * ผลลัพธ์แยกสถานะรายคน: created | exists (มีคำเชิญค้างอยู่ ใช้โค้ดเดิม) | member | other-company | duplicate | invalid | forbidden
  */
 export async function createInvites(ctx, data) {
@@ -77,10 +78,9 @@ export async function createInvites(ctx, data) {
   const input = Array.isArray(data.invites) ? data.invites : [];
   if (!input.length) fail('invalid-argument', 'ไม่พบรายชื่อที่จะเชิญ');
   if (input.length > 200) fail('invalid-argument', 'นำเข้าได้ครั้งละไม่เกิน 200 รายชื่อ');
-  const days = int(data.expiresInDays, 'อายุคำเชิญ', { min: 1, max: 30, fallback: 14 });
   const db = ctx.db;
   const t = now();
-  const expiresAt = t + days * 86_400_000;
+  const expiresAt = NO_EXPIRY;
   const base = appBase(ctx);
 
   const [mine, open] = await db.batch([
@@ -124,7 +124,7 @@ export async function createInvites(ctx, data) {
     return db.prepare(`INSERT INTO invites (code, company_id, role, email, max_uses, uses, expires_at, revoked, created_by, created_by_email, created_at)
       VALUES (?, ?, ?, ?, 1, 0, ?, 0, ?, ?, ?)`).bind(r.code, actor.companyId, r.role, r.email, expiresAt, actor.uid, actor.email, t);
   });
-  if (created.length) stmts.push(auditStmt(db, actor.companyId, actor, 'invite.bulkCreate', `companies/${actor.companyId}`, { count: created.length, expiresInDays: days }));
+  if (created.length) stmts.push(auditStmt(db, actor.companyId, actor, 'invite.bulkCreate', `companies/${actor.companyId}`, { count: created.length }));
   for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
 
   const company = await getCompany(db, actor.companyId);
