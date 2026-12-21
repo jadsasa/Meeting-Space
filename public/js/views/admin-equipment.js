@@ -2,6 +2,7 @@ import { call } from '../api.js';
 import { watchEquipment, watchRooms } from '../data.js';
 import { esc, toast, openModal, withBusy, emptyState } from '../ui.js';
 import { icon, renderIcons } from '../icons.js';
+import { openSetupWizard } from './setup-wizard.js';
 
 export function render(el, ctx) {
   let items = [];
@@ -10,7 +11,8 @@ export function render(el, ctx) {
   <section class="glass card fade-in-up">
     <div class="card-header">
       <div><h2 class="h2">อุปกรณ์</h2><p class="hint">อุปกรณ์ประจำห้องกำหนดในหน้า "ห้องประชุม" · อุปกรณ์เคลื่อนย้ายได้ ผู้จองขอแนบกับการจองห้องใดก็ได้</p></div>
-      <button class="btn btn-primary" id="add">${icon('plus')}เพิ่มอุปกรณ์</button>
+      <div class="row"><button class="btn" id="add-preset">${icon('list-checks')}ชุดอุปกรณ์มาตรฐาน</button>
+      <button class="btn btn-primary" id="add">${icon('plus')}เพิ่มอุปกรณ์</button></div>
     </div>
     <div id="list"></div>
   </section>`;
@@ -41,6 +43,7 @@ export function render(el, ctx) {
     watchRooms(ctx.companyId, (rows) => { rooms = rows; draw(); }),
   ];
 
+  el.querySelector('#add-preset').addEventListener('click', () => openSetupWizard(ctx, { steps: ['equipment'] }));
   el.querySelector('#add').addEventListener('click', () => openForm());
   list.addEventListener('click', async (e) => {
     const edit = e.target.closest('[data-edit]');

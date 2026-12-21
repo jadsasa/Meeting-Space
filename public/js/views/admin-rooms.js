@@ -3,6 +3,7 @@ import { fmtDateTime } from '../thai-date.js';
 import { watchRooms, watchEquipment } from '../data.js';
 import { esc, toast, openModal, withBusy, confirmDialog, emptyState, copyText } from '../ui.js';
 import { icon, renderIcons, roomArt } from '../icons.js';
+import { openSetupWizard } from './setup-wizard.js';
 
 const COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#ca8a04', '#475569'];
 
@@ -17,6 +18,7 @@ export function render(el, ctx) {
       <div><h2 class="h2">ห้องประชุม</h2><p class="hint" id="room-count"></p></div>
       <div class="row">
         <label class="check"><input type="checkbox" id="show-inactive"> แสดงห้องที่ปิดใช้งาน</label>
+        <button class="btn" id="add-tpl">${icon('layout-template')}เพิ่มจากเทมเพลต</button>
         <button class="btn btn-primary" id="add">${icon('plus')}เพิ่มห้อง</button>
       </div>
     </div>
@@ -28,7 +30,9 @@ export function render(el, ctx) {
     const visible = rooms.filter((r) => showInactive || r.active !== false);
     el.querySelector('#room-count').textContent = `ใช้งาน ${rooms.filter((r) => r.active !== false).length} ห้อง`;
     if (!visible.length) {
-      list.innerHTML = `<div style="grid-column:1/-1">${emptyState('ยังไม่มีห้องประชุม', 'กด "เพิ่มห้อง" เพื่อเริ่มต้น')}</div>`;
+      list.innerHTML = `<div style="grid-column:1/-1" class="stack">${emptyState('ยังไม่มีห้องประชุม', 'ใช้ตัวช่วยตั้งค่า เลือกแบบห้องและอุปกรณ์สำเร็จรูป เสร็จในไม่กี่นาที')}
+        <div class="row" style="justify-content:center"><button class="btn btn-primary" data-wizard>${icon('wand-2')}เปิดตัวช่วยตั้งค่า</button></div></div>`;
+      renderIcons(list);
       return;
     }
     const eqName = (id) => equipment.find((e) => e.id === id)?.name;
@@ -62,6 +66,8 @@ export function render(el, ctx) {
   ];
 
   el.querySelector('#show-inactive').addEventListener('change', (e) => { showInactive = e.target.checked; draw(); });
+  el.querySelector('#add-tpl').addEventListener('click', () => openSetupWizard(ctx, { steps: rooms.length ? ['rooms'] : ['equipment', 'rooms', 'rules'] }));
+  list.addEventListener('click', (e) => { if (e.target.closest('[data-wizard]')) openSetupWizard(ctx); });
   el.querySelector('#add').addEventListener('click', () => openRoomForm());
   list.addEventListener('click', async (e) => {
     const edit = e.target.closest('[data-edit]');

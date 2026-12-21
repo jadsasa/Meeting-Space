@@ -7,6 +7,7 @@ import { esc, initials, ROLE_TEXT, loader, toast } from './ui.js';
 import { icon, renderIcons, logo, lockArt, mascot } from './icons.js';
 import { applyDesign, getDesign, baseDesign, setCompanyDefault, isUserChosen, getBgImage } from './theme.js';
 import { mountThemeFab, setPanelContext } from './theme-panel.js';
+import { maybeAutoSetup } from './views/setup-wizard.js';
 
 /**
  * เส้นทางทั้งหมดของแอป
@@ -170,3 +171,4 @@ window.addEventListener('unhandledrejection', (e) => {
   if (e.reason?.code === 'permission-denied') toast(e.reason.thai || 'คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้', 'error');
 });
 render();
+maybeAutoSetup(ctx); // บริษัทที่ยังไม่มีห้อง: เปิดตัวช่วยตั้งค่าครั้งแรกให้ Admin

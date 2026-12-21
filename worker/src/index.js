@@ -16,6 +16,7 @@ import { recordError } from './ops.js';
 import * as display from './api/display.js';
 import * as prefs from './api/prefs.js';
 import * as join from './api/join.js';
+import * as setup from './api/setup.js';
 
 /** ฟังก์ชันที่เรียกผ่าน POST /api/call/<ชื่อ> (ชื่อเดียวกับเวอร์ชัน Cloud Functions เดิม) */
 const CALLS = {
@@ -55,6 +56,9 @@ const CALLS = {
   listMyBookings: bookings.listMyBookings,
   listPending: bookings.listPending,
   countPending: bookings.countPending,
+  // ตัวช่วยตั้งค่าครั้งแรก (เทมเพลต)
+  setupStatus: setup.setupStatus,
+  applySetup: setup.applySetup,
   // ลิงก์เข้าร่วมถาวร / คำขอเข้าร่วม
   getJoinSettings: join.getJoinSettings,
   updateJoinSettings: join.updateJoinSettings,
