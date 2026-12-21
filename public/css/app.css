@@ -741,3 +741,11 @@ html[data-density="comfy"] .nav a { padding: .75rem .85rem; }
 .sw-room-head { display: flex; align-items: center; gap: .6rem; }
 .sw-room-head .input { min-height: 38px; padding: .35rem .7rem; flex: 1; min-width: 0; }
 .sw-room-no { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: .85rem; flex: none; }
+
+/* ---------- ช่องวันที่ วว/ดด/ปปปป ---------- */
+.date-field { position: relative; display: block; min-width: 0; }
+.date-field > .input { padding-right: 2.75rem; letter-spacing: .02em; }
+.date-field .date-btn { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.date-field .date-btn:hover { background: var(--primary-soft); color: var(--primary); }
+.date-field .date-native { position: absolute; right: .35rem; bottom: 0; width: 34px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.date-field > .input[aria-invalid='true'] { border-color: var(--danger); }

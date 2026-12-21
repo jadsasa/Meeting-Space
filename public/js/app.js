@@ -1,4 +1,5 @@
 // App shell: router (hash), เมนูตามบทบาท, ข้อมูลผู้ใช้
+import './date-input.js'; // ช่องวันที่ วว/ดด/ปปปป (พ.ศ.) ทุกช่อง
 import './pwa.js';
 import { requireSession, logout } from './session.js';
 import { thaiError, call } from './api.js';
