@@ -53,7 +53,8 @@ export function render(el, ctx) {
               ${ctx.isOwner ? `<option value="admin" ${u.role === 'admin' ? 'selected' : ''}>${ROLE_TEXT.admin}</option>` : ''}</select>` : esc(ROLE_TEXT[u.role])}</td>
           <td>${u.active ? '<span class="badge free">ใช้งาน</span>' : '<span class="badge cancelled">ระงับ</span>'}</td>
           <td class="hint">${u.createdAt ? esc(fmtDateTime(u.createdAt)) : '-'}</td>
-          <td class="text-right">${canManage ? `<button class="btn btn-sm ${u.active ? 'btn-ghost' : ''}" data-active="${u.id}">${u.active ? `${icon('ban')}ระงับ` : `${icon('rotate-ccw')}เปิดใช้`}</button>` : ''}</td>
+          <td class="text-right whitespace-nowrap">${canManage ? `<button class="btn btn-sm ${u.active ? 'btn-ghost' : ''}" data-active="${u.id}">${u.active ? `${icon('ban')}ระงับ` : `${icon('rotate-ccw')}เปิดใช้`}</button>
+            <button class="btn btn-sm btn-ghost" data-remove="${u.id}" style="color:var(--danger)">${icon('user-x')}นำออก</button>` : ''}</td>
         </tr>`;
       }).join('')}</tbody></table></div>` : emptyState('ไม่พบผู้ใช้');
     renderIcons(el.querySelector('#users'));
@@ -189,6 +190,26 @@ export function render(el, ctx) {
   });
 
   el.querySelector('#users').addEventListener('click', async (e) => {
+    const rm = e.target.closest('[data-remove]');
+    if (rm) {
+      const u = users.find((x) => x.id === rm.dataset.remove);
+      const ok = await confirmDialog({
+        title: 'นำออกจากบริษัท',
+        message: `นำ ${u.displayName} (${u.email}) ออกจากบริษัท?\n\n• ออกจากระบบทันที และเข้าใช้บริษัทนี้ไม่ได้อีก\n• การจองที่ยังไม่ถึงเวลาจะถูกยกเลิก (ผู้เข้าร่วมได้รับอีเมลแจ้ง)\n• ประวัติการจองเก่า รายงาน และประวัติการใช้งาน ยังเก็บไว้ครบ\n\nถ้าต้องการให้กลับมาอีก ต้องเชิญใหม่`,
+        confirmText: 'นำออกจากบริษัท', danger: true,
+      });
+      if (!ok) return;
+      await withBusy(rm, async () => {
+        try {
+          const r = await call('removeMember', { uid: u.id });
+          users = users.filter((x) => x.id !== u.id);
+          drawUsers();
+          document.dispatchEvent(new Event('data-changed'));
+          toast(`นำ ${r.name} ออกจากบริษัทแล้ว${r.cancelledBookings ? ` · ยกเลิกการจองล่วงหน้า ${r.cancelledBookings} รายการ` : ''}`, 'success');
+        } catch (err) { toast(err.thai, 'error'); }
+      });
+      return;
+    }
     const btn = e.target.closest('[data-active]');
     if (!btn) return;
     const u = users.find((x) => x.id === btn.dataset.active);

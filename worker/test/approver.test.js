@@ -92,3 +92,30 @@ test('role changes: admin may set user<->approver, only owner may make admin', a
   assert.equal((await appr.req('GET', '/api/auth/me')).body.member.role, 'user');
   await assert.rejects(owner.call('updateMember', { uid: apprId, role: 'boss' }), (e) => e.code === 'invalid-argument');
 });
+
+test('remove member: keeps history, cancels future bookings, permissions', async () => {
+  const roomFree = (await owner.call('upsertRoom', { name: 'ห้องทั่วไป', capacity: 6 })).id;
+  const leaver = client('10.6.0.9');
+  await leaver.join('bye@a.co', 'คนลาออก', (await admin.call('createInvite', { email: 'bye@a.co' })).code);
+  const users = (await owner.call('listUsers')).users || await owner.call('listUsers');
+  const byeId = users.find((u) => u.email === 'bye@a.co').id;
+  const adminId = users.find((u) => u.email === 'adm@a.co').id;
+  await leaver.call('createBooking', { roomId: roomFree, start: day(13), end: day(14), title: 'ประชุมก่อนลาออก' });
+  // ผู้อนุมัติ/ผู้ใช้ นำคนออกไม่ได้ · Admin นำ Admin ออกไม่ได้ · นำตัวเองออกไม่ได้
+  await assert.rejects(appr.call('removeMember', { uid: byeId }), (e) => e.code === 'permission-denied');
+  await assert.rejects(admin.call('removeMember', { uid: adminId }), (e) => e.code === 'failed-precondition'); // ตัวเอง
+  await owner.call('updateMember', { uid: staffId, role: 'admin' });
+  await assert.rejects(admin.call('removeMember', { uid: staffId }), (e) => e.code === 'permission-denied'); // Admin นำ Admin ออกไม่ได้
+  await owner.call('updateMember', { uid: staffId, role: 'user' });
+  const r = await admin.call('removeMember', { uid: byeId });
+  assert.equal(r.cancelledBookings, 1);
+  // ออกจากระบบทันที
+  assert.equal((await leaver.req('GET', '/api/auth/me')).status === 401 || !(await leaver.req('GET', '/api/auth/me')).body.member, true);
+  const after = (await owner.call('listUsers')).users || await owner.call('listUsers');
+  assert.ok(!after.some((u) => u.id === byeId));
+  // ห้องว่างแล้ว จองช่วงเดิมได้
+  await owner.call('createBooking', { roomId: roomFree, start: day(13), end: day(14), title: 'ใช้ห้องแทน' });
+  // ประวัติยังอยู่
+  const audit = JSON.stringify(await owner.call('listAudit', {}));
+  assert.ok(audit.includes('member.remove') && audit.includes('คนลาออก'));
+});

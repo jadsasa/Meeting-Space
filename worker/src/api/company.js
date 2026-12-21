@@ -2,10 +2,10 @@
 import { fail, str, int, email as emailField } from '../http.js';
 import {
   newId, inviteCode, now, isAdminRole, getCompany, auditStmt, audit,
-  requireAuth, requireMember, requireAdmin, requireOwner, toInvite,
+  requireAuth, requireMember, requireAdmin, requireOwner, toInvite, toBooking,
 } from '../db.js';
 import { DEFAULT_SETTINGS, DEFAULT_PLAN, PLANS, TIME_ZONE } from '../config.js';
-import { emailEnabled, inviteEmail, sendEmailBatch } from '../notify.js';
+import { emailEnabled, inviteEmail, sendEmailBatch, notifyBookingEvent } from '../notify.js';
 import { buildCompanyBackup } from '../backup.js';
 
 const planOf = (key) => PLANS[key] || PLANS[DEFAULT_PLAN];
@@ -199,6 +199,46 @@ export async function acceptInvite(ctx, data) {
     auditStmt(db, inv.company_id, { uid: acc.uid, email: acc.email, name: displayName }, 'member.join', `users/${acc.uid}`, { code, role: inv.role }),
   ]);
   return { companyId: inv.company_id, role: inv.role };
+}
+
+/**
+ * นำผู้ใช้ออกจากบริษัท (เช่น ลาออก) — ไม่ลบประวัติ
+ * - ลบสถานะสมาชิกและออกจากระบบทันที (บัญชียังอยู่ เจ้าตัวลบเองได้ตาม PDPA)
+ * - การจองที่ยังไม่เริ่ม/รออนุมัติถูกยกเลิก ห้องว่างให้คนอื่น
+ * - การจองเก่า รายงาน และประวัติการใช้งานยังเก็บชื่อผู้จองไว้ตามเดิม
+ */
+export async function removeMember(ctx, data) {
+  const actor = requireAdmin(ctx);
+  const uid = str(data.uid, 'ผู้ใช้', { max: 64, required: true });
+  const db = ctx.db;
+  if (uid === actor.uid) fail('failed-precondition', 'ไม่สามารถนำตัวเองออกจากบริษัทได้');
+  const target = await db.prepare('SELECT * FROM members WHERE account_id = ? AND company_id = ?').bind(uid, actor.companyId).first();
+  if (!target) fail('not-found', 'ไม่พบผู้ใช้นี้ในบริษัท');
+  if (target.role === 'company') fail('permission-denied', 'ไม่สามารถนำเจ้าของบริษัทออกได้');
+  if (target.role === 'admin' && actor.role !== 'company') fail('permission-denied', 'เฉพาะเจ้าของบริษัทที่นำผู้ดูแลระบบออกได้');
+  const t = now();
+  const reason = 'ผู้จองถูกนำออกจากบริษัท';
+  const { results: future } = await db.prepare(`SELECT * FROM bookings WHERE company_id = ? AND user_id = ? AND status IN ('approved','pending') AND start > ?
+    ORDER BY start LIMIT 500`).bind(actor.companyId, uid, t).all();
+  const stmts = [];
+  for (const b of future) {
+    stmts.push(db.prepare('DELETE FROM booking_slots WHERE booking_id = ?').bind(b.id));
+    stmts.push(db.prepare(`UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancel_reason = ?, updated_at = ? WHERE id = ?`).bind(actor.uid, reason, t, b.id));
+  }
+  stmts.push(
+    db.prepare('DELETE FROM members WHERE account_id = ? AND company_id = ?').bind(uid, actor.companyId),
+    db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(uid),
+    db.prepare("UPDATE join_requests SET status = 'cancelled', decided_at = ? WHERE account_id = ? AND status IN ('verifying','pending')").bind(t, uid),
+    auditStmt(db, actor.companyId, actor, 'member.remove', `users/${uid}`, {
+      name: target.display_name, email: target.email, role: target.role, cancelledBookings: future.length,
+    }),
+  );
+  for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
+  if (future.length) {
+    const cancelled = future.map((r) => ({ ...toBooking(r), status: 'cancelled', cancelReason: reason }));
+    ctx.waitUntil(notifyBookingEvent(ctx.env, 'cancelled', actor.companyId, cancelled, actor).catch((e) => console.error('remove member notify', String(e))));
+  }
+  return { ok: true, cancelledBookings: future.length, name: target.display_name };
 }
 
 /** แก้ไขสมาชิก: ชื่อ / บทบาท / ระงับ-เปิดใช้ (มีผลทันทีเพราะสิทธิ์ตรวจจากฐานข้อมูลทุก request) */

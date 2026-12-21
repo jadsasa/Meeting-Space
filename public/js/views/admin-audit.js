@@ -5,7 +5,7 @@ import { fmtDateTime, fromInput, toInputDate, addDays } from '../thai-date.js';
 
 const ACTIONS = {
   'company.create': 'สร้างบริษัท', 'company.update': 'แก้ไขข้อมูลบริษัท', 'company.plan': 'เปลี่ยนแพ็กเกจ',
-  'member.join': 'เข้าร่วมบริษัท', 'member.update': 'แก้ไขสมาชิก',
+  'member.join': 'เข้าร่วมบริษัท', 'member.update': 'แก้ไขสมาชิก', 'member.remove': 'นำผู้ใช้ออกจากบริษัท',
   'invite.create': 'สร้างคำเชิญ', 'invite.revoke': 'ยกเลิกคำเชิญ',
   'room.create': 'เพิ่มห้อง', 'room.update': 'แก้ไขห้อง', 'room.activate': 'เปิดใช้ห้อง', 'room.deactivate': 'ปิดใช้ห้อง',
   'equipment.create': 'เพิ่มอุปกรณ์', 'equipment.update': 'แก้ไขอุปกรณ์', 'equipment.activate': 'เปิดใช้อุปกรณ์', 'equipment.deactivate': 'ปิดใช้อุปกรณ์',

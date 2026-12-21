@@ -29,6 +29,7 @@ const CALLS = {
   getInviteInfo: company.getInviteInfo,
   acceptInvite: company.acceptInvite,
   updateMember: company.updateMember,
+  removeMember: company.removeMember,
   updateCompany: company.updateCompany,
   getPlans: company.getPlans,
   getCompanyOverview: company.getCompanyOverview,
