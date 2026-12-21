@@ -155,3 +155,18 @@ test('invites never expire; admin can delete them', async () => {
   assert.ok(!(await owner.call('listInvites')).invites.some((i) => i.code === inv.code));
   await assert.rejects(guest.call('getInviteInfo', { code: inv.code }), (e) => e.code === 'not-found');
 });
+
+test('invite list keeps used invites with who joined; delete hides them', async () => {
+  const inv = await owner.call('createInvite', { email: 'used@jjandm.com' });
+  const u = client('10.9.0.8');
+  await u.signup('used@jjandm.com', 'ใช้แล้ว');
+  await u.call('acceptInvite', { code: inv.code, displayName: 'คนใช้ คำเชิญ' });
+  let row = (await owner.call('listInvites')).invites.find((i) => i.code === inv.code);
+  assert.equal(row.uses, 1);
+  assert.equal(row.usedBy, 'คนใช้ คำเชิญ');
+  assert.ok(row.usedAt);
+  await owner.call('revokeInvite', { code: inv.code });
+  row = (await owner.call('listInvites')).invites.find((i) => i.code === inv.code);
+  assert.equal(row, undefined);
+  assert.equal((await u.req('GET', '/api/auth/me')).body.member.role, 'user', 'member unaffected');
+});

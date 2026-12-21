@@ -153,7 +153,7 @@ export async function revokeInvite(ctx, data) {
   const actor = requireAdmin(ctx);
   const code = str(data.code, 'โค้ดคำเชิญ', { max: 20, required: true }).toUpperCase();
   const res = await ctx.db.prepare('UPDATE invites SET revoked = 1 WHERE code = ? AND company_id = ?').bind(code, actor.companyId).run();
-  if (!res.meta.changes) fail('not-found', 'ไม่พบคำเชิญนี้');
+  if (!res.meta.changes) fail('not-found', 'ไม่พบคำเชิญนี้ หรือถูกลบไปแล้ว');
   await audit(ctx.db, actor.companyId, actor, 'invite.revoke', `invites/${code}`);
   return { ok: true };
 }
@@ -296,7 +296,11 @@ export async function getCompanyOverview(ctx) {
 
 export async function listInvites(ctx) {
   const actor = requireAdmin(ctx);
-  const { results } = await ctx.db.prepare(`SELECT * FROM invites WHERE company_id = ? AND revoked = 0 AND uses < max_uses AND expires_at > ?
-    ORDER BY created_at DESC LIMIT 100`).bind(actor.companyId, now()).all();
-  return { invites: results.map(toInvite) };
+  // แสดงทุกคำเชิญที่ยังไม่ถูกลบ ทั้งที่ใช้แล้วและยังไม่ใช้ พร้อมชื่อคนที่ใช้
+  const { results } = await ctx.db.prepare(`SELECT i.*,
+      (SELECT group_concat(m.display_name, ', ') FROM members m WHERE m.invite_code = i.code AND m.company_id = i.company_id) AS used_by,
+      (SELECT max(m.created_at) FROM members m WHERE m.invite_code = i.code AND m.company_id = i.company_id) AS used_at
+    FROM invites i WHERE i.company_id = ? AND i.revoked = 0
+    ORDER BY (i.uses >= i.max_uses), i.created_at DESC LIMIT 300`).bind(actor.companyId).all();
+  return { invites: results.map((r) => ({ ...toInvite(r), usedBy: r.used_by || '', usedAt: r.used_at || null })) };
 }

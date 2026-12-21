@@ -29,8 +29,8 @@ export function render(el, ctx) {
     </div>
     <div id="users"></div>
   </section>
-  <section class="glass card fade-in-up d1" id="invite-card" hidden>
-    <div class="card-header"><div><h2 class="h2">คำเชิญที่ยังไม่ได้ใช้</h2><p class="hint">คำเชิญไม่มีวันหมดอายุ ใช้ได้จนกว่าผู้ถูกเชิญจะเข้าร่วม หรือกด "ลบ"</p></div></div>
+  <section class="glass card fade-in-up d1" id="invite-card">
+    <div class="card-header"><div><h2 class="h2">คำเชิญ</h2><p class="hint" id="invite-sub"></p></div></div>
     <div id="invites"></div>
   </section>`;
 
@@ -58,15 +58,23 @@ export function render(el, ctx) {
   };
 
   const drawInvites = () => {
-    const rows = invites.filter((i) => !i.revoked && i.uses < i.maxUses);
-    el.querySelector('#invite-card').hidden = !rows.length;
-    el.querySelector('#invites').innerHTML = rows.length ? `<ul class="inv-list">${rows.map((i) => `<li class="inv-item">
-        <div class="inv-main"><strong>${esc(i.email || 'ใครก็ได้ที่มีโค้ด')}</strong>
-          <span class="hint">${esc(ROLE_TEXT[i.role])} · โค้ด <code>${esc(i.code)}</code>${i.createdAt ? ` · สร้าง ${esc(fmtDateTime(i.createdAt))}` : ''}</span></div>
+    const rows = invites.filter((i) => !i.revoked);
+    const open = rows.filter((i) => i.uses < i.maxUses).length;
+    el.querySelector('#invite-sub').textContent = rows.length ? `ยังไม่ได้ใช้ ${open} · ใช้แล้ว ${rows.length - open} รายการ — กด "ลบ" เมื่อไม่ต้องการให้ใช้แล้ว (คนที่เข้าร่วมไปแล้วไม่กระทบ)` : '';
+    el.querySelector('#invites').innerHTML = rows.length ? `<ul class="inv-list">${rows.map((i) => {
+      const used = i.uses >= i.maxUses;
+      const status = used
+        ? `<span class="badge free">ใช้แล้ว</span>`
+        : `<span class="badge pending">ยังไม่ได้ใช้${i.maxUses > 1 ? ` ${i.uses}/${i.maxUses}` : ''}</span>`;
+      const who = i.usedBy ? `<span class="hint">เข้าร่วมโดย ${esc(i.usedBy)}${i.usedAt ? ` · ${esc(fmtDateTime(i.usedAt))}` : ''}</span>` : '';
+      return `<li class="inv-item${used ? ' used' : ''}">
+        <div class="inv-main"><div class="row" style="gap:.5rem;flex-wrap:nowrap;min-width:0"><strong>${esc(i.email || 'ใครก็ได้ที่มีโค้ด')}</strong>${status}</div>
+          <span class="hint">${esc(ROLE_TEXT[i.role])} · โค้ด <code>${esc(i.code)}</code>${i.createdAt ? ` · สร้าง ${esc(fmtDateTime(i.createdAt))}` : ''}</span>${who}</div>
         <div class="inv-actions">
-          <button class="btn btn-sm" data-copy="${esc(i.code)}">${icon('link')}คัดลอกลิงก์</button>
-          <button class="btn btn-sm btn-ghost" data-revoke="${esc(i.code)}" data-email="${esc(i.email || i.code)}">${icon('trash-2')}ลบ</button>
-        </div></li>`).join('')}</ul>` : '';
+          ${used ? '' : `<button class="btn btn-sm" data-copy="${esc(i.code)}">${icon('link')}คัดลอกลิงก์</button>`}
+          <button class="btn btn-sm btn-ghost" data-revoke="${esc(i.code)}" data-email="${esc(i.email || i.code)}" data-used="${used ? 1 : 0}">${icon('trash-2')}ลบ</button>
+        </div></li>`;
+    }).join('')}</ul>` : '<p class="hint" style="margin:0">ยังไม่มีคำเชิญ กด "เชิญผู้ใช้" เพื่อเชิญรายคนด้วยอีเมล</p>';
     renderIcons(el.querySelector('#invites'));
   };
 
@@ -191,7 +199,9 @@ export function render(el, ctx) {
     const cp = e.target.closest('[data-copy]');
     const rv = e.target.closest('[data-revoke]');
     if (cp) copyText(`${location.origin}/join?code=${cp.dataset.copy}`);
-    if (rv && await confirmDialog({ title: 'ลบคำเชิญ', message: `ลบคำเชิญของ ${rv.dataset.email}?\nลิงก์และโค้ดนี้จะใช้ไม่ได้ทันที`, confirmText: 'ลบคำเชิญ', danger: true })) {
+    if (rv && await confirmDialog({ title: 'ลบคำเชิญ', message: rv.dataset.used === '1'
+      ? `ลบคำเชิญของ ${rv.dataset.email} ออกจากรายการ?\nผู้ใช้ที่เข้าร่วมด้วยคำเชิญนี้แล้วยังใช้งานได้ตามปกติ`
+      : `ลบคำเชิญของ ${rv.dataset.email}?\nลิงก์และโค้ดนี้จะใช้ไม่ได้ทันที`, confirmText: 'ลบคำเชิญ', danger: true })) {
       try {
         await call('revokeInvite', { code: rv.dataset.revoke });
         invites = invites.filter((i) => i.code !== rv.dataset.revoke);

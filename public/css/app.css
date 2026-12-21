@@ -689,3 +689,6 @@ html[data-density="comfy"] .nav a { padding: .75rem .85rem; }
 
 /* เว้นที่ด้านล่างไม่ให้ปุ่มจานสีลอยบังเนื้อหา */
 .main { padding-bottom: 5.5rem; }
+
+.inv-item.used { opacity: .78; }
+.inv-item .badge { flex: none; }
