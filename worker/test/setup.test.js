@@ -36,9 +36,10 @@ before(async () => {
   await owner.call('registerCompany', { companyName: 'บริษัทตั้งค่า', displayName: 'เจ้าของ' });
 });
 
-test('status shows plan quota', async () => {
+test('status: no sales package, internal cap only', async () => {
   const s = await owner.call('setupStatus');
-  assert.deepEqual([s.rooms, s.equipment, s.maxRooms, s.roomsLeft], [0, 0, 3, 3]);
+  assert.deepEqual([s.rooms, s.equipment, s.maxRooms, s.roomsLeft], [0, 0, 200, 200]);
+  assert.equal(s.planLabel, undefined);
 });
 
 test('apply equipment + rooms + rules in one go, rooms linked to equipment', async () => {
@@ -60,13 +61,14 @@ test('apply equipment + rooms + rules in one go, rooms linked to equipment', asy
   assert.equal(list.find((x) => x.name === 'ห้องผู้บริหาร').requiresApproval, true);
 });
 
-test('re-apply reuses equipment by name, enforces plan limit and unique room names', async () => {
+test('re-apply reuses equipment by name, unique room names, more than 3 rooms allowed, rooms without equipment', async () => {
   await assert.rejects(owner.call('applySetup', { equipment: EQ, rooms: [{ name: 'ห้องประชุมเล็ก 1', capacity: 4 }] }), (e) => e.code === 'already-exists');
-  await assert.rejects(owner.call('applySetup', { rooms: [{ name: 'ก', capacity: 2 }, { name: 'ข', capacity: 2 }] }), (e) => e.code === 'resource-exhausted');
   const r = await owner.call('applySetup', { equipment: EQ, rooms: [{ name: 'ห้องคุยงาน', capacity: 4, equipmentKeys: ['tv'] }] });
   assert.equal(r.equipmentAdded, 0);
   assert.equal(r.equipmentReused, 3);
-  assert.equal((await owner.call('setupStatus')).roomsLeft, 0);
+  const r2 = await owner.call('applySetup', { rooms: [{ name: 'ห้อง ก', capacity: 2 }, { name: 'ห้อง ข', capacity: 2 }] }); // ข้ามอุปกรณ์
+  assert.equal(r2.roomsAdded, 2);
+  assert.equal((await owner.call('setupStatus')).rooms, 5);
 });
 
 test('invalid settings rejected before anything is written', async () => {

@@ -25,7 +25,7 @@ const ROUTES = [
   { path: '/admin/reports', title: 'รายงาน', icon: 'chart-column', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-reports.js') },
   { path: '/admin/settings', title: 'กฎการจอง', icon: 'settings', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-settings.js') },
   { path: '/admin/audit', title: 'ประวัติการใช้งาน', icon: 'history', group: 'ผู้ดูแลระบบ', roles: ['admin', 'company'], load: () => import('./views/admin-audit.js') },
-  { path: '/company', title: 'บริษัทและแพ็กเกจ', icon: 'building-2', group: 'เจ้าของบริษัท', roles: ['company'], load: () => import('./views/company.js') },
+  { path: '/company', title: 'ข้อมูลบริษัท', icon: 'building-2', group: 'เจ้าของบริษัท', roles: ['company'], load: () => import('./views/company.js') },
 ];
 const DEFAULT_PATH = '/calendar';
 

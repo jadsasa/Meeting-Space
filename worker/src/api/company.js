@@ -1,4 +1,4 @@
-// บริษัท สมาชิก คำเชิญ และแพ็กเกจ
+// บริษัท สมาชิก และคำเชิญ
 import { fail, str, int, email as emailField } from '../http.js';
 import {
   newId, inviteCode, now, isAdminRole, getCompany, auditStmt, audit,
@@ -136,7 +136,7 @@ export async function createInvites(ctx, data) {
     results,
     emailed,
     planWarning: n + created.length > plan.maxUsers
-      ? `ถ้าทุกคนตอบรับ จะมีผู้ใช้ ${n + created.length} คน เกินแพ็กเกจ ${plan.label} (${plan.maxUsers} คน) — คนที่เข้าร่วมหลังครบจำนวนจะเข้าไม่ได้`
+      ? `ถ้าทุกคนตอบรับ จะมีผู้ใช้ ${n + created.length} คน เกินจำนวนสูงสุดของระบบ (${plan.maxUsers} คน) — คนที่เข้าร่วมหลังครบจำนวนจะเข้าไม่ได้`
       : '',
   };
 }
@@ -185,7 +185,7 @@ export async function acceptInvite(ctx, data) {
   if (inv.email && inv.email !== acc.email.toLowerCase()) fail('permission-denied', `คำเชิญนี้สำหรับอีเมล ${inv.email} เท่านั้น`);
   const plan = planOf(inv.plan);
   const { n } = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE company_id = ? AND active = 1').bind(inv.company_id).first();
-  if (n >= plan.maxUsers) fail('resource-exhausted', `บริษัทมีผู้ใช้ครบตามแพ็กเกจ ${plan.label} (${plan.maxUsers} คน) แล้ว`);
+  if (n >= plan.maxUsers) fail('resource-exhausted', `บริษัทมีผู้ใช้ครบจำนวนสูงสุดของระบบ (${plan.maxUsers} คน) แล้ว กรุณาติดต่อผู้ดูแลระบบ`);
 
   // ใช้สิทธิ์คำเชิญแบบมีเงื่อนไข กันการใช้เกินจำนวนเมื่อมีคนกดพร้อมกัน
   const used = await db.prepare('UPDATE invites SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND revoked = 0').bind(code).run();

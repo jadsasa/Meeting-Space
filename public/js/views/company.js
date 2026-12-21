@@ -1,4 +1,4 @@
-// Module 7: บริษัทและแพ็กเกจ (เจ้าของบริษัท)
+// Module 7: ข้อมูลบริษัท (เจ้าของบริษัท)
 import { call } from '../api.js';
 import { watchUsers } from '../data.js';
 import { esc, toast, withBusy, confirmDialog, ROLE_TEXT } from '../ui.js';
@@ -6,8 +6,7 @@ import { icon, renderIcons } from '../icons.js';
 import { fmtDateTime } from '../thai-date.js';
 
 export async function render(el, ctx) {
-  const { plans, usage } = await call('getCompanyOverview');
-  const current = ctx.company.plan || 'free';
+  const { usage } = await call('getCompanyOverview');
 
   el.innerHTML = `
   <div class="grid gap-5 lg:grid-cols-[1fr_1fr]">
@@ -37,20 +36,6 @@ export async function render(el, ctx) {
       <li>ระบบส่งไฟล์สำรองทางอีเมลให้เจ้าของบริษัททุกสัปดาห์โดยอัตโนมัติ (ช่วงตี 1–ตี 5) เมื่อเปิดระบบอีเมลแล้ว</li>
       <li>ฐานข้อมูล Cloudflare D1 เก็บจุดกู้คืนย้อนหลังประมาณ 7 วัน (Time Travel) สำหรับกู้ข้อมูลทั้งระบบกรณีฉุกเฉิน</li>
     </ul>
-  </section>
-  <section class="glass card fade-in-up d2">
-    <div class="card-header"><div><h2 class="h2">แพ็กเกจ</h2><p class="hint">ยังไม่มีการเรียกเก็บเงินในระบบ — เปลี่ยนแพ็กเกจได้ทันที ระบบบังคับใช้จำนวนห้องและผู้ใช้ตามแพ็กเกจ</p></div></div>
-    <div class="grid-auto">
-      ${Object.entries(plans).map(([id, p]) => `
-        <div class="glass card stack" style="gap:.6rem;${id === current ? 'outline:2px solid var(--primary)' : ''}">
-          <div class="row"><h3 class="h3">${esc(p.label)}</h3><span class="spacer"></span>${id === current ? '<span class="badge approved">ใช้งานอยู่</span>' : ''}</div>
-          <div>${icon('door-open', 'style="width:16px;display:inline;vertical-align:-3px"')} ห้องสูงสุด <strong>${p.maxRooms.toLocaleString('th-TH')}</strong> ห้อง</div>
-          <div>${icon('users', 'style="width:16px;display:inline;vertical-align:-3px"')} ผู้ใช้สูงสุด <strong>${p.maxUsers.toLocaleString('th-TH')}</strong> คน</div>
-          ${id === current
-            ? `<div class="hint">ใช้ไป: ${usage.rooms}/${p.maxRooms} ห้อง · ${usage.users}/${p.maxUsers} คน</div>`
-            : `<button class="btn" data-plan="${esc(id)}">เปลี่ยนเป็น ${esc(p.label)}</button>`}
-        </div>`).join('')}
-    </div>
   </section>`;
   renderIcons(el);
 
@@ -90,22 +75,6 @@ export async function render(el, ctx) {
     });
   });
 
-  el.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-plan]');
-    if (!btn) return;
-    const p = plans[btn.dataset.plan];
-    if (!(await confirmDialog({ title: 'เปลี่ยนแพ็กเกจ', message: `เปลี่ยนเป็นแพ็กเกจ ${p.label}?\nห้องสูงสุด ${p.maxRooms} ห้อง · ผู้ใช้สูงสุด ${p.maxUsers} คน`, confirmText: 'เปลี่ยนแพ็กเกจ' }))) return;
-    await withBusy(btn, async () => {
-      try {
-        await call('updateCompany', { plan: btn.dataset.plan });
-        ctx.company.plan = btn.dataset.plan;
-        toast(`เปลี่ยนเป็นแพ็กเกจ ${p.label} แล้ว`, 'success');
-        el.innerHTML = '';
-        unsub();
-        await render(el, ctx);
-      } catch (err) { toast(err.thai, 'error'); }
-    });
-  });
 
   return () => unsub();
 }

@@ -734,3 +734,10 @@ html[data-density="comfy"] .nav a { padding: .75rem .85rem; }
 .sw-rule ul { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .8rem; color: var(--text-muted); line-height: 1.6; }
 .modal .stack > svg.cartoon { width: 110px; height: 110px; }
 @media (max-width: 600px) { .sw-eq-row { grid-template-columns: auto minmax(0, 1fr) 64px; } .sw-eq-kind { display: none; } .sw-eq-name strong { white-space: normal; } }
+
+.sw-count { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; padding: .8rem 1rem; border-radius: var(--radius-sm); background: var(--primary-soft); }
+.sw-stepper { display: flex; align-items: center; gap: .4rem; }
+.sw-stepper .input { width: 72px; text-align: center; font-size: 1.15rem; font-weight: 600; min-height: 42px; padding: .3rem; }
+.sw-room-head { display: flex; align-items: center; gap: .6rem; }
+.sw-room-head .input { min-height: 38px; padding: .35rem .7rem; flex: 1; min-width: 0; }
+.sw-room-no { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: .85rem; flex: none; }

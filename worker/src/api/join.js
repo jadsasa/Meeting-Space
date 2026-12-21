@@ -44,7 +44,7 @@ async function loadCompanyByCode(db, code) {
 async function assertSeat(db, company) {
   const plan = planOf(company.plan);
   const { n } = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE company_id = ? AND active = 1').bind(company.id).first();
-  if (n >= plan.maxUsers) fail('resource-exhausted', `บริษัทมีผู้ใช้ครบตามแพ็กเกจ ${plan.label} (${plan.maxUsers} คน) แล้ว กรุณาติดต่อผู้ดูแลระบบ`);
+  if (n >= plan.maxUsers) fail('resource-exhausted', `บริษัทมีผู้ใช้ครบจำนวนสูงสุดของระบบ (${plan.maxUsers} คน) แล้ว กรุณาติดต่อผู้ดูแลระบบ`);
 }
 
 /** เพิ่มเป็นสมาชิก (บทบาทผู้ใช้งาน) และปิดคำขอ */

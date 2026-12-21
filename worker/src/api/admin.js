@@ -61,7 +61,7 @@ export async function upsertRoom(ctx, data) {
     const company = await getCompany(db, actor.companyId);
     const plan = planOf(company.plan);
     const { n } = await db.prepare('SELECT COUNT(*) AS n FROM rooms WHERE company_id = ? AND active = 1').bind(actor.companyId).first();
-    if (n >= plan.maxRooms) fail('resource-exhausted', `จำนวนห้องครบตามแพ็กเกจ ${plan.label} (${plan.maxRooms} ห้อง) แล้ว — เจ้าของบริษัทอัปเกรดแพ็กเกจได้ที่เมนู "บริษัทและแพ็กเกจ"`);
+    if (n >= plan.maxRooms) fail('resource-exhausted', `มีห้องประชุมครบจำนวนสูงสุดของระบบ (${plan.maxRooms} ห้อง) แล้ว กรุณาปิดใช้งานห้องที่ไม่ใช้ก่อน`);
     const newRoomId = newId();
     await db.batch([
       db.prepare(`INSERT INTO rooms (id, company_id, name, capacity, location, description, equipment_ids, requires_approval, color, image_url, sort_order, active, created_at, updated_at)
@@ -95,7 +95,7 @@ export async function setRoomActive(ctx, data) {
   if (active && !room.active) {
     const company = await getCompany(db, actor.companyId);
     const { n } = await db.prepare('SELECT COUNT(*) AS n FROM rooms WHERE company_id = ? AND active = 1').bind(actor.companyId).first();
-    if (n >= planOf(company.plan).maxRooms) fail('resource-exhausted', `จำนวนห้องครบตามแพ็กเกจ ${planOf(company.plan).label} แล้ว`);
+    if (n >= planOf(company.plan).maxRooms) fail('resource-exhausted', `มีห้องประชุมครบจำนวนสูงสุดของระบบ (${planOf(company.plan).maxRooms} ห้อง) แล้ว`);
   }
   let futureBookings = 0;
   if (!active) {

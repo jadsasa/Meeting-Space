@@ -66,7 +66,7 @@ export function render(el, ctx) {
   ];
 
   el.querySelector('#show-inactive').addEventListener('change', (e) => { showInactive = e.target.checked; draw(); });
-  el.querySelector('#add-tpl').addEventListener('click', () => openSetupWizard(ctx, { steps: rooms.length ? ['rooms'] : ['equipment', 'rooms', 'rules'] }));
+  el.querySelector('#add-tpl').addEventListener('click', () => openSetupWizard(ctx, { steps: rooms.length ? ['rooms', 'equipment'] : ['rooms', 'equipment', 'rules'] }));
   list.addEventListener('click', (e) => { if (e.target.closest('[data-wizard]')) openSetupWizard(ctx); });
   el.querySelector('#add').addEventListener('click', () => openRoomForm());
   list.addEventListener('click', async (e) => {

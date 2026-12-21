@@ -8,7 +8,7 @@ const planOf = (key) => PLANS[key] || PLANS[DEFAULT_PLAN];
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const norm = (s) => String(s).trim().toLowerCase().replace(/\s+/g, ' ');
 
-/** จำนวนห้อง/อุปกรณ์ปัจจุบันและโควตาตามแพ็กเกจ */
+/** จำนวนห้อง/อุปกรณ์ปัจจุบัน */
 export async function setupStatus(ctx) {
   const actor = requireAdmin(ctx);
   const db = ctx.db;
@@ -16,7 +16,7 @@ export async function setupStatus(ctx) {
   const plan = planOf(company.plan);
   const { rooms } = await db.prepare('SELECT COUNT(*) AS rooms FROM rooms WHERE company_id = ? AND active = 1').bind(actor.companyId).first();
   const { equipment } = await db.prepare('SELECT COUNT(*) AS equipment FROM equipment WHERE company_id = ? AND active = 1').bind(actor.companyId).first();
-  return { rooms, equipment, planLabel: plan.label, maxRooms: plan.maxRooms, roomsLeft: Math.max(0, plan.maxRooms - rooms) };
+  return { rooms, equipment, maxRooms: plan.maxRooms, roomsLeft: Math.max(0, plan.maxRooms - rooms) };
 }
 
 /**
@@ -37,7 +37,7 @@ export async function applySetup(ctx, data) {
 
   const status = await setupStatus(ctx);
   if (roomsIn.length > status.roomsLeft) {
-    fail('resource-exhausted', `แพ็กเกจ ${status.planLabel} เพิ่มห้องได้อีก ${status.roomsLeft} ห้อง (เลือกไว้ ${roomsIn.length} ห้อง) — เจ้าของบริษัทอัปเกรดแพ็กเกจได้ที่เมนู "บริษัทและแพ็กเกจ"`);
+    fail('resource-exhausted', `เพิ่มห้องได้อีก ${status.roomsLeft} ห้อง (สูงสุด ${status.maxRooms} ห้องต่อบริษัท)`);
   }
 
   // ตรวจข้อมูลทั้งหมดก่อนบันทึก (ทั้งชุดสำเร็จหรือไม่บันทึกเลย)

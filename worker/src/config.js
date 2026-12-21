@@ -52,11 +52,11 @@ export const SETTINGS_LIMITS = Object.freeze({
   maxRecurringAdvanceDays: [7, 365],
 });
 
-/** แพ็กเกจของบริษัท (ยังไม่มีระบบชำระเงิน — เจ้าของบริษัทเลือกได้เอง) */
-export const PLANS = Object.freeze({
-  free: { label: 'Free', maxRooms: 3, maxUsers: 20 },
-  pro: { label: 'Pro', maxRooms: 20, maxUsers: 200 },
-  enterprise: { label: 'Enterprise', maxRooms: 500, maxUsers: 10000 },
-});
+/**
+ * ระบบใช้ภายในบริษัท ไม่มีแพ็กเกจขาย — จำกัดไว้สูงพอสำหรับบริษัทเล็ก/กลาง เพื่อกันการกรอกผิดหรือถูกใช้ในทางที่ผิดเท่านั้น
+ * (คงชื่อ PLANS ไว้เพื่อรองรับข้อมูลเดิมที่มีค่า plan ในฐานข้อมูล)
+ */
+export const LIMITS = Object.freeze({ label: 'ระบบ', maxRooms: 200, maxUsers: 1000 });
+export const PLANS = Object.freeze({ free: LIMITS, pro: LIMITS, enterprise: LIMITS });
 export const DEFAULT_PLAN = 'free';
 export const ADMIN_ROLES = Object.freeze(['company', 'admin']);
